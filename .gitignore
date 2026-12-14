@@ -1,0 +1,46 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build output
+dist/
+dist-ssr/
+*.tsbuildinfo
+
+# Environment (only the committed templates/modes are versioned:
+# .env.example, .env.mock, .env.production)
+.env
+.env.local
+.env.*.local
+
+# Tests and reports
+coverage/
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+.vitest/
+
+# Logs and caches
+*.log
+logs/
+.eslintcache
+.vite/
+
+# AI assistant / agent tooling (local only)
+.claude/
+CLAUDE.md
+workflow.md
+
+# Editors and OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local data and stray folders
+activities.csv
+.github/modernize/
