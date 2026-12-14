@@ -1,0 +1,21 @@
+# Render Blueprint: the app is a static SPA (design.md Decision 1, Migration Plan).
+# Production VITE_* values come from the committed `.env.production`; nothing here is secret.
+services:
+  - type: web
+    name: schedule-quickview
+    runtime: static
+    # Render's native runtime ships pnpm. pnpm switches itself to the version pinned in the
+    # package.json `packageManager` field (manage-package-manager-versions), and
+    # --frozen-lockfile fails the build instead of rewriting pnpm-lock.yaml.
+    buildCommand: pnpm install --frozen-lockfile && pnpm build
+    staticPublishPath: ./dist
+    envVars:
+      # package.json `engines` has no upper bound, so pin the Node version used locally.
+      - key: NODE_VERSION
+        value: 22.17.1
+    routes:
+      # SPA fallback: every path serves index.html, and React Router handles it client-side
+      # (unknown paths redirect to `/`). Existing files, such as /assets/*, are served first.
+      - type: rewrite
+        source: /*
+        destination: /index.html

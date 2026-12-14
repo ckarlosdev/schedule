@@ -1,0 +1,251 @@
+import { createRef } from 'react'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { describe, expect, it, vi } from 'vitest'
+import { JOB_2402, MONDAY, MONDAY_ABSENCES, makeDay } from '../../../test/scheduleData'
+import { swipe } from '../../../test/swipe'
+import { DayAgenda, type DayAgendaProps } from './DayAgenda'
+
+const TODAY = '2026-11-30'
+
+function setup(props: Partial<DayAgendaProps> = {}) {
+  const handlers = {
+    onSelectEntry: vi.fn(),
+    onBack: vi.fn(),
+    onPrevious: vi.fn(),
+    onNext: vi.fn(),
+  }
+  render(<DayAgenda day={MONDAY} today={TODAY} {...handlers} {...props} />)
+  return { ...handlers, user: userEvent.setup() }
+}
+
+/** The compact job cards, in order. */
+function cards(): HTMLElement[] {
+  return within(screen.getByRole('list', { name: 'Jobs' }))
+    .getAllByRole('listitem')
+    .map((item) => within(item).getByRole('button'))
+}
+
+describe('DayAgenda', () => {
+  describe('heading', () => {
+    it('shows the long weekday with a "Today" badge on today, and names the section', () => {
+      setup()
+      const heading = screen.getByRole('heading', { level: 2, name: /^Monday/ })
+      expect(within(heading).getByText('Today')).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: heading.textContent ?? '' })).toBeInTheDocument()
+    })
+
+    it('the day heading is focusable from script only (tabindex -1), and headingRef receives it', async () => {
+      const headingRef = createRef<HTMLElement>()
+      const { user } = setup({ headingRef })
+      const heading = screen.getByRole('heading', { level: 2, name: /^Monday/ })
+      expect(heading).toHaveAttribute('tabindex', '-1')
+      expect(headingRef.current).toBe(heading)
+      headingRef.current!.focus()
+      expect(heading).toHaveFocus()
+      // Not in the tab order: Tab moves on to a control.
+      await user.tab()
+      expect(heading).not.toHaveFocus()
+    })
+
+    it('has no "Today" badge on another day', () => {
+      setup({ today: '2026-12-02' })
+      expect(screen.getByRole('heading', { level: 2, name: 'Monday' })).toBeInTheDocument()
+      expect(screen.queryByText('Today')).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['2 jobs', MONDAY, 'November 30, 2026 · 2 jobs'],
+      ['1 job', makeDay('2026-12-01', [JOB_2402]), 'December 1, 2026 · 1 job'],
+      ['0 jobs', makeDay('2026-12-04'), 'December 4, 2026 · 0 jobs'],
+    ])('shows the date and the job count (%s)', (_, day, line) => {
+      setup({ day })
+      expect(screen.getByText(line)).toBeInTheDocument()
+    })
+  })
+
+  describe('navigation callbacks', () => {
+    it.each([
+      ['Back to week', 'onBack'],
+      ['Previous day', 'onPrevious'],
+      ['Next day', 'onNext'],
+    ] as const)('"%s" calls only %s', async (label, handler) => {
+      const { user, ...handlers } = setup()
+      await user.click(screen.getByRole('button', { name: label }))
+      expect(handlers[handler]).toHaveBeenCalledTimes(1)
+      for (const [name, fn] of Object.entries(handlers)) {
+        if (name !== handler) expect(fn).not.toHaveBeenCalled()
+      }
+    })
+  })
+
+  describe('Opening a day', () => {
+    it('lists each job as a compact card with number, name, start time and crew names', () => {
+      setup()
+      const [first, second] = cards()
+      expect(cards()).toHaveLength(2)
+
+      expect(within(first!).getByText('#2402')).toBeInTheDocument()
+      expect(within(first!).getByText('Henderson Remodel')).toBeInTheDocument()
+      expect(within(first!).getByText('8:30 AM')).toBeInTheDocument()
+      expect(within(first!).getByText('Austin B., Ben T., Cara M.')).toBeInTheDocument()
+
+      expect(within(second!).getByText('#2415')).toBeInTheDocument()
+      expect(within(second!).getByText('Lakeside Deck')).toBeInTheDocument()
+      expect(within(second!).getByText('1:00 PM')).toBeInTheDocument()
+      expect(within(second!).getByText('Frank O., Gina P.')).toBeInTheDocument()
+    })
+
+    it('Large crew on a card: shows "+N" for the rest of the crew', () => {
+      setup()
+      expect(within(cards()[0]!).getByText('+2')).toBeInTheDocument()
+    })
+
+    it('lists each absence with the employee name, absence type and comment', () => {
+      setup()
+      const items = within(screen.getByRole('list', { name: 'Absent (2)' })).getAllByRole('listitem')
+      expect(items).toHaveLength(2)
+      expect(items[0]).toHaveTextContent('Hank Lee')
+      expect(items[0]).toHaveTextContent('Vacation')
+      expect(items[0]).toHaveTextContent('Back on Thursday')
+      expect(items[1]).toHaveTextContent('Ivy Moss')
+      expect(items[1]).toHaveTextContent('Sick')
+    })
+
+    it('shows no absence list on a day without absences', () => {
+      setup({ day: makeDay('2026-12-01', [JOB_2402]) })
+      expect(screen.queryByRole('list', { name: /^Absent/ })).not.toBeInTheDocument()
+    })
+  })
+
+  describe('job selection', () => {
+    it('calls onSelectEntry with the entry id when a card is clicked', async () => {
+      const { user, onSelectEntry } = setup()
+      await user.click(cards()[1]!)
+      expect(onSelectEntry).toHaveBeenCalledTimes(1)
+      expect(onSelectEntry).toHaveBeenCalledWith(102)
+    })
+
+    it('marks only the selected entry card with aria-current', () => {
+      setup({ selectedEntryId: 102 })
+      const [first, second] = cards()
+      expect(second).toHaveAttribute('aria-current', 'true')
+      expect(first).not.toHaveAttribute('aria-current')
+    })
+
+    it('marks no card without a selected entry', () => {
+      setup()
+      for (const card of cards()) expect(card).not.toHaveAttribute('aria-current')
+    })
+  })
+
+  describe('empty day', () => {
+    it('shows "No jobs" and no job list', () => {
+      setup({ day: makeDay('2026-11-29') })
+      expect(screen.getByText('No jobs')).toBeInTheDocument()
+      expect(screen.queryByRole('list', { name: 'Jobs' })).not.toBeInTheDocument()
+    })
+
+    it('Unscheduled day: shows "Not scheduled" through emptyMessage', () => {
+      setup({ day: makeDay('2026-12-04'), emptyMessage: 'Not scheduled' })
+      expect(screen.getByText('Not scheduled')).toBeInTheDocument()
+      expect(screen.queryByText('No jobs')).not.toBeInTheDocument()
+    })
+
+    // my-schedule "Employee absent on a day": the absence speaks for the day.
+    it('Employee absent on a day: with hideEmptyWithAbsences, a day with only absences shows them and no empty message', () => {
+      setup({
+        day: makeDay('2026-12-03', [], MONDAY_ABSENCES.slice(0, 1)),
+        emptyMessage: 'Not scheduled',
+        hideEmptyWithAbsences: true,
+      })
+      expect(screen.queryByText('Not scheduled')).not.toBeInTheDocument()
+      const list = screen.getByRole('list', { name: 'Absent (1)' })
+      expect(within(list).getByText('Hank Lee')).toBeInTheDocument()
+      expect(within(list).getByText('Vacation')).toBeInTheDocument()
+      expect(within(list).getByText('Back on Thursday')).toBeInTheDocument()
+    })
+
+    it('with hideEmptyWithAbsences, a day with neither jobs nor absences still shows the empty message', () => {
+      setup({ day: makeDay('2026-12-04'), emptyMessage: 'Not scheduled', hideEmptyWithAbsences: true })
+      expect(screen.getByText('Not scheduled')).toBeInTheDocument()
+    })
+
+    it('without hideEmptyWithAbsences (default), a day with only absences shows the empty message and the absences', () => {
+      setup({ day: makeDay('2026-12-03', [], MONDAY_ABSENCES.slice(0, 1)) })
+      expect(screen.getByText('No jobs')).toBeInTheDocument()
+      expect(screen.getByRole('list', { name: 'Absent (1)' })).toBeInTheDocument()
+    })
+
+    it('with hideEmptyWithAbsences, a day with jobs still lists them', () => {
+      setup({ hideEmptyWithAbsences: true })
+      expect(cards()).toHaveLength(2)
+      expect(screen.queryByText('No jobs')).not.toBeInTheDocument()
+    })
+  })
+
+  // my-schedule: Highlight the chosen employee, in the cards and in the absences.
+  describe('chosen employee', () => {
+    it('moves the chosen employee to the front of the card crew, highlighted', () => {
+      setup({ highlightEmployeeId: 4 })
+      expect(cards()[0]).toHaveTextContent('Dan K. (you), Austin B., Ben T. +2')
+      expect(cards()[1]).not.toHaveTextContent('(you)')
+    })
+
+    it('highlights the chosen employee in the absences', () => {
+      setup({ highlightEmployeeId: 9 })
+      const list = screen.getByRole('list', { name: 'Absent (2)' })
+      expect(within(list).getByText('Ivy Moss')).toHaveTextContent(/^Ivy Moss \(you\)$/)
+      expect(within(list).getByText('Hank Lee')).toHaveTextContent(/^Hank Lee$/)
+    })
+
+    // Employee filter for someone else: highlighted, but not "you".
+    it('forwards highlightIsSelf={false} to the cards: highlighted first, no " (you)"', () => {
+      setup({ highlightEmployeeId: 4, highlightIsSelf: false })
+      expect(cards()[0]).toHaveTextContent('Dan K., Austin B., Ben T. +2')
+      expect(within(cards()[0]!).getByText('Dan K.')).toHaveClass('text-me-highlight')
+      expect(screen.queryByText(/\(you\)/)).not.toBeInTheDocument()
+    })
+
+    it('forwards highlightIsSelf={false} to the absences: highlighted, no " (you)"', () => {
+      setup({ highlightEmployeeId: 9, highlightIsSelf: false })
+      const name = within(screen.getByRole('list', { name: 'Absent (2)' })).getByText('Ivy Moss')
+      expect(name).toHaveTextContent(/^Ivy Moss$/)
+      expect(name).toHaveClass('text-me-highlight')
+      expect(screen.queryByText(/\(you\)/)).not.toBeInTheDocument()
+    })
+  })
+
+  describe('Swipe navigation', () => {
+    it('a swipe left calls onNext (next day)', () => {
+      const { onNext, onPrevious, onSelectEntry } = setup()
+      swipe(screen.getByRole('region'), -200)
+      expect(onNext).toHaveBeenCalledTimes(1)
+      expect(onPrevious).not.toHaveBeenCalled()
+      expect(onSelectEntry).not.toHaveBeenCalled()
+    })
+
+    it('a swipe right calls onPrevious (previous day)', () => {
+      const { onNext, onPrevious } = setup()
+      swipe(screen.getByRole('region'), 200)
+      expect(onPrevious).toHaveBeenCalledTimes(1)
+      expect(onNext).not.toHaveBeenCalled()
+    })
+
+    it('a swipe that starts on a job card still changes the day', () => {
+      const { onNext } = setup()
+      swipe(cards()[0]!, -200)
+      expect(onNext).toHaveBeenCalledTimes(1)
+    })
+
+    it.each([
+      ['a short move left (30px)', -30, 0],
+      ['a vertical scroll', 0, -200],
+    ])('%s does nothing', (_, dx, dy) => {
+      const { onNext, onPrevious } = setup()
+      swipe(screen.getByRole('region'), dx, dy)
+      expect(onNext).not.toHaveBeenCalled()
+      expect(onPrevious).not.toHaveBeenCalled()
+    })
+  })
+})

@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Schedule Quickview — Wireframe</title>
+<style>
+/* ============================================================
+   Design tokens (dark)
+   ============================================================ */
+:root{
+  --bg:#0b0e14; --surface:#121722; --surface-2:#182030; --surface-3:#212b42;
+  --border:#263049; --text:#e7ebf3; --muted:#8a94ab; --faint:#5d6680;
+  --accent:#7aa2ff; --accent-soft:rgba(122,162,255,.14);
+  --today:#4fd1c5; --today-soft:rgba(79,209,197,.14);
+  --me:#f6c453; --me-soft:rgba(246,196,83,.15);
+  --absence:#ff7a90; --absence-soft:rgba(255,122,144,.13);
+  --sup:#b794f6; --sup-soft:rgba(183,148,246,.16);
+  --radius:14px; --tap:44px;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+[hidden]{display:none!important}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ============================================================
+   ATOMS
+   ============================================================ */
+.icon{display:inline-flex;align-items:center}
+.btn{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);font-weight:600}
+.btn:hover,.icon-btn:hover{background:var(--surface-3)}
+.btn-ghost{background:transparent}
+.icon-btn{width:40px;height:40px;display:inline-grid;place-items:center;border-radius:10px;border:1px solid var(--border);background:var(--surface-2);flex:none}
+.chip{font:600 12px/1 var(--mono);padding:6px 8px;border-radius:8px;background:var(--surface-3);border:1px solid var(--border)}
+.chip.is-me{background:var(--me-soft);border-color:rgba(246,196,83,.45);color:var(--me)}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font:600 11px/1.2 inherit;background:var(--surface-3);color:var(--muted);white-space:nowrap}
+.badge-today{background:var(--today-soft);color:var(--today)}
+.badge-abs{background:var(--absence-soft);color:var(--absence)}
+.badge-sup{background:var(--sup-soft);color:var(--sup)}
+.avatar{width:30px;height:30px;border-radius:50%;display:inline-grid;place-items:center;background:var(--surface-3);font:700 11px/1 inherit;color:var(--muted);flex:none}
+.avatar.is-me{background:var(--me-soft);color:var(--me)}
+.input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--text);font:inherit}
+.input::placeholder{color:var(--faint)}
+.link{color:var(--accent);text-underline-offset:3px}
+
+/* ============================================================
+   MOLECULES
+   ============================================================ */
+.date-label{display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.1}
+.date-label .dow{font:700 11px/1 inherit;letter-spacing:.08em;color:var(--muted)}
+.date-label .dnum{font-size:20px;font-weight:700}
+.date-label.row{flex-direction:row;align-items:baseline;gap:6px}
+.date-label.row .dnum{font-size:16px}
+.is-today .date-label .dow,.is-today .date-label .dnum{color:var(--today)}
+.info-row{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
+.info-row.lg{font-size:14px;color:var(--text)}
+.info-row.lg svg{color:var(--muted)}
+.crew-sum{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
+.empty-state{display:flex;flex-direction:column;align-items:center;gap:6px;padding:24px 12px;color:var(--faint);border:1px dashed var(--border);border-radius:var(--radius);text-align:center;font-size:13px}
+.empty-inline{color:var(--faint);font-size:13px}
+.search-field{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;background:var(--surface);border:1px solid var(--border);border-radius:12px;color:var(--faint)}
+.search-field:focus-within{border-color:var(--accent)}
+.seg{display:flex;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:3px}
+.seg button{flex:1;min-height:34px;padding:0 14px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-weight:600;white-space:nowrap}
+.seg button[aria-checked="true"]{background:var(--surface-3);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.filter-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 3px 3px 12px;border-radius:999px;background:var(--accent-soft);color:var(--accent);border:1px solid rgba(122,162,255,.35);font-weight:600;font-size:13px}
+.filter-chip .icon-btn{width:26px;height:26px;border-radius:50%;background:transparent;border:0;color:var(--accent)}
+.week-nav{display:flex;align-items:center;gap:6px}
+.week-nav .range{flex:1;text-align:center;font-weight:700;white-space:nowrap}
+.absence{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 8px;padding:10px 12px;background:var(--surface);border:1px dashed rgba(255,122,144,.35);border-radius:12px}
+.absence .abs-name{font-weight:600}
+.absence.is-me .abs-name{color:var(--me)}
+.absence .abs-comment{grid-column:1/-1;margin:0;color:var(--muted);font-size:13px}
+.absence.compact{padding:6px 8px;font-size:12px}
+.absence.compact .abs-comment{font-size:12px}
+.crew-member{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--surface-2);border:1px solid transparent}
+.crew-member .cm-name{flex:1}
+.crew-member.is-me{background:var(--me-soft);border-color:rgba(246,196,83,.35)}
+.crew-member.is-me .cm-name{color:var(--me);font-weight:600}
+.map-link{display:inline-flex;align-items:center;gap:6px}
+
+/* ============================================================
+   ORGANISMS
+   ============================================================ */
+/* AppHeader */
+.app-header{position:sticky;top:0;z-index:20;display:grid;gap:10px;padding:10px 12px;
+  grid-template-columns:1fr auto;
+  grid-template-areas:"brand identity" "nav nav" "search search" "seg seg" "filter filter";
+  background:rgba(11,14,20,.86);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
+.brand{grid-area:brand;display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px}
+.brand .logo{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--today))}
+.identity{grid-area:identity;display:flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;border-radius:999px;background:var(--surface-2);border:1px solid var(--border);font-weight:600;min-height:40px}
+.identity .avatar{width:32px;height:32px}
+.app-header .week-nav{grid-area:nav}
+.search{grid-area:search;position:relative}
+.app-header .seg{grid-area:seg}
+.filters{grid-area:filter;display:flex;gap:8px;flex-wrap:wrap}
+.filters:empty{display:none}
+.suggest{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:30;max-height:60vh;overflow:auto;padding:6px;background:var(--surface-2);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.5)}
+.sg-title{font:700 11px/1 inherit;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);padding:10px 10px 6px}
+.sg-item{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:10px;border:0;border-radius:8px;background:transparent;text-align:left}
+.sg-item:hover{background:var(--surface-3)}
+.sg-empty{padding:14px 10px;color:var(--faint)}
+
+/* WeekList / DayRow (phone) */
+.week-list{display:flex;flex-direction:column;gap:8px}
+.day-row{display:grid;grid-template-columns:56px 1fr auto 16px;align-items:center;gap:12px;width:100%;min-height:68px;padding:12px;text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}
+.day-row:hover{border-color:var(--surface-3)}
+.day-row.is-today{border-color:rgba(79,209,197,.5);background:linear-gradient(90deg,var(--today-soft),var(--surface) 40%)}
+.day-row .chips{display:flex;flex-wrap:wrap;gap:6px}
+.day-row .chev{color:var(--faint)}
+
+/* DayAgenda (phone) */
+.agenda-head{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.agenda-title{flex:1;min-width:0}
+.agenda-title h2{margin:0;font-size:18px;display:flex;align-items:center;gap:8px}
+.agenda-title p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.cards{display:flex;flex-direction:column;gap:10px}
+.section-title{font:700 11px/1 inherit;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);margin:20px 2px 10px}
+.abs-list{display:flex;flex-direction:column;gap:8px}
+
+/* JobCard */
+.job-card{display:block;width:100%;padding:14px;text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);transition:border-color .15s}
+.job-card:hover{border-color:rgba(122,162,255,.5)}
+.job-card.selected{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.jc-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+.jc-num{font:700 13px/1 var(--mono);color:var(--accent)}
+.jc-name{font-weight:600;font-size:15px;margin-bottom:6px}
+.job-card.is-unknown .jc-name{color:var(--faint);font-style:italic}
+.job-card.full{padding:10px;border-radius:12px;background:var(--surface-2)}
+.job-card.full .jc-name{font-size:13.5px;margin-bottom:4px}
+.crew-list{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--muted)}
+.crew-list li{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.crew-list li.is-me{color:var(--me);font-weight:600}
+.crew-list .badge{padding:1px 6px;font-size:10px}
+.no-crew{font-size:12.5px;color:var(--faint);font-style:italic}
+
+/* WeekGrid / DayColumn (tablet+) */
+.week-grid{display:grid;grid-template-columns:repeat(7,minmax(168px,1fr));gap:10px;overflow-x:auto;padding-bottom:8px}
+.day-col{display:flex;flex-direction:column;min-height:calc(100vh - 150px);background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}
+.day-col.is-today{border-color:rgba(79,209,197,.55);box-shadow:inset 0 3px 0 var(--today)}
+.col-head{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:10px 12px;border-bottom:1px solid var(--border)}
+.col-head .count{color:var(--faint);font-size:12px}
+.col-body{flex:1;display:flex;flex-direction:column;gap:8px;padding:8px}
+.col-abs{display:flex;flex-direction:column;gap:6px;padding:8px;border-top:1px solid var(--border)}
+.col-abs .section-title{margin:2px 2px 4px}
+
+/* JobDetail */
+.detail-head{display:flex;align-items:flex-start;gap:12px;padding:6px 16px 14px;border-bottom:1px solid var(--border)}
+.detail-head .titles{flex:1;min-width:0}
+.detail-head h2{margin:4px 0 0;font-size:19px}
+.detail-body{overflow:auto;padding:16px;display:flex;flex-direction:column;gap:6px}
+.info-list{display:flex;flex-direction:column;gap:12px;margin-bottom:6px}
+.crew-stack{display:flex;flex-direction:column;gap:6px}
+.comment{margin:0;padding:10px 12px;background:var(--surface-2);border-left:3px solid var(--accent);border-radius:8px;white-space:pre-line}
+
+/* EmployeePicker */
+.picker{width:min(440px,92vw);max-height:82vh;padding:0;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:18px;box-shadow:0 24px 64px rgba(0,0,0,.6)}
+.picker::backdrop{background:rgba(0,0,0,.6);backdrop-filter:blur(3px)}
+.picker-inner{display:flex;flex-direction:column;max-height:82vh}
+.picker-head{padding:18px 18px 12px}
+.picker-head h2{margin:0;font-size:20px}
+.picker-head p{margin:4px 0 12px;color:var(--muted)}
+.picker-list{overflow:auto;padding:0 10px 10px;display:flex;flex-direction:column;gap:2px;min-height:120px}
+.picker-item{display:flex;align-items:center;gap:10px;width:100%;min-height:var(--tap);padding:6px 8px;border:0;border-radius:10px;background:transparent;text-align:left}
+.picker-item:hover{background:var(--surface-2)}
+.picker-item .pi-name{flex:1}
+.picker-foot{padding:12px 18px;border-top:1px solid var(--border);display:flex;justify-content:flex-end}
+
+/* ============================================================
+   LAYOUTS
+   ============================================================ */
+.main{padding:12px 12px 90px}
+.phone{display:block}
+.grid-wrap{display:none}
+.backdrop{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .25s}
+.backdrop.open{opacity:1;pointer-events:auto}
+/* Sheet (phone) */
+.detail{position:fixed;z-index:50;left:0;right:0;bottom:0;max-height:88vh;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:20px 20px 0 0;box-shadow:0 -16px 48px rgba(0,0,0,.5);transform:translateY(105%);transition:transform .3s cubic-bezier(.2,.8,.2,1);padding-bottom:env(safe-area-inset-bottom)}
+.detail.open{transform:none}
+.sheet-handle{width:40px;height:4px;border-radius:2px;background:var(--faint);margin:8px auto 4px}
+
+/* Phone: bigger tap targets */
+@media (max-width:767px){
+  .btn,.identity{min-height:var(--tap)}
+  .icon-btn{width:var(--tap);height:var(--tap)}
+  .search-field{height:var(--tap)}
+  .seg button{min-height:38px}
+}
+
+/* Tablet / desktop */
+@media (min-width:768px){
+  .app-header{padding:12px 20px;grid-template-columns:auto auto minmax(200px,1fr) auto auto;
+    grid-template-areas:"brand nav search seg identity" "filter filter filter filter filter";align-items:center;column-gap:16px}
+  .app-header .week-nav .range{min-width:170px}
+  .main{padding:16px 20px 90px}
+  .phone{display:none}
+  .grid-wrap{display:block}
+  /* Dialog side panel */
+  .detail{top:0;bottom:0;left:auto;right:0;width:min(420px,92vw);max-height:none;border-radius:0;border-width:0 0 0 1px;transform:translateX(105%);box-shadow:-16px 0 48px rgba(0,0,0,.5)}
+  .sheet-handle{display:none}
+  .detail-head{padding-top:16px}
+  .backdrop{background:rgba(0,0,0,.3)}
+}
+
+/* ============================================================
+   Atomic Design inspector (wireframe aid only)
+   ============================================================ */
+.atomic-ctl{position:fixed;left:12px;bottom:12px;z-index:60;display:flex;align-items:center;gap:8px;padding:6px 6px 6px 12px;font-size:12px;color:var(--muted);background:rgba(18,23,34,.94);border:1px solid var(--border);border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.atomic-ctl select{background:var(--surface-3);color:var(--text);border:1px solid var(--border);border-radius:999px;padding:4px 8px;font:inherit}
+.atomic-ctl .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.legend{display:none;gap:8px}
+body:not([data-show=""]) .legend{display:flex}
+
+body[data-show~="atom"]     [data-c^="atom:"],
+body[data-show~="molecule"] [data-c^="molecule:"],
+body[data-show~="organism"] [data-c^="organism:"],
+body[data-show~="layout"]   [data-c^="layout:"],
+body[data-show~="page"]     [data-c^="page:"]{outline:1.5px dashed var(--lvl);outline-offset:-1px}
+body[data-show~="atom"]     [data-c^="atom:"]:not(.fixed):not(.sticky),
+body[data-show~="molecule"] [data-c^="molecule:"]:not(.fixed):not(.sticky),
+body[data-show~="organism"] [data-c^="organism:"]:not(.fixed):not(.sticky),
+body[data-show~="layout"]   [data-c^="layout:"]:not(.fixed):not(.sticky),
+body[data-show~="page"]     [data-c^="page:"]:not(.fixed):not(.sticky){position:relative}
+body[data-show~="atom"]     [data-c^="atom:"]::after,
+body[data-show~="molecule"] [data-c^="molecule:"]::after,
+body[data-show~="organism"] [data-c^="organism:"]::after,
+body[data-show~="layout"]   [data-c^="layout:"]::after,
+body[data-show~="page"]     [data-c^="page:"]::after{content:attr(data-c);position:absolute;top:0;left:0;z-index:5;pointer-events:none;padding:1px 4px;font:600 9px/1.2 var(--mono);color:#0b0e14;background:var(--lvl);border-radius:0 0 4px 0;white-space:nowrap}
+[data-c^="atom:"]{--lvl:#ff6b6b} [data-c^="molecule:"]{--lvl:#ffa94d} [data-c^="organism:"]{--lvl:#69db7c}
+[data-c^="layout:"]{--lvl:#4dabf7} [data-c^="page:"]{--lvl:#da77f2}
+</style>
+</head>
+<body data-show="">
+
+<div class="page" data-c="page:SchedulePage">
+  <div class="app" data-c="layout:AppShell">
+
+    <!-- organism: AppHeader -->
+    <header class="app-header sticky" data-c="organism:AppHeader">
+      <div class="brand"><span class="logo"></span>Schedule</div>
+
+      <!-- organism: IdentityMenu -->
+      <button class="identity" id="identityBtn" data-act="openPicker" data-c="organism:IdentityMenu" aria-label="Who are you?"></button>
+
+      <!-- molecule: WeekNavigator -->
+      <nav class="week-nav" data-c="molecule:WeekNavigator" aria-label="Week navigation">
+        <button class="icon-btn" data-act="prevWeek" data-c="atom:IconButton" aria-label="Previous week"><svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button>
+        <span class="range" id="rangeLabel"></span>
+        <button class="icon-btn" data-act="nextWeek" data-c="atom:IconButton" aria-label="Next week"><svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg></button>
+        <button class="btn btn-ghost" data-act="today" data-c="atom:Button">Today</button>
+      </nav>
+
+      <!-- organism: ScheduleSearch -->
+      <div class="search" data-c="organism:ScheduleSearch">
+        <label class="search-field" data-c="molecule:SearchField">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+          <input class="input" id="searchInput" data-c="atom:Input" placeholder="Search job or employee" autocomplete="off" aria-label="Search job or employee">
+        </label>
+        <div class="suggest" id="suggest" data-c="atom:Command" role="listbox" hidden></div>
+      </div>
+
+      <!-- molecule: SegmentedControl -->
+      <div class="seg" id="modeToggle" role="radiogroup" aria-label="Schedule mode" data-c="molecule:SegmentedControl" hidden>
+        <button role="radio" data-act="mode" data-mode="mine">My week</button>
+        <button role="radio" data-act="mode" data-mode="everyone">Everyone</button>
+      </div>
+
+      <div class="filters" id="filters"></div>
+    </header>
+
+    <div class="drill" data-c="layout:DrillDownLayout / SplitPanelLayout">
+      <main class="main">
+        <section class="phone" id="phone" data-c="page:PhoneSchedule"></section>
+        <section class="grid-wrap" id="grid" data-c="page:GridSchedule"></section>
+      </main>
+
+      <div class="backdrop fixed" id="backdrop" data-act="close"></div>
+      <aside class="detail fixed" id="detail" role="dialog" aria-modal="true" aria-labelledby="detailTitle" data-c="atom:Sheet / Dialog(side)">
+        <div class="sheet-handle"></div>
+        <div class="detail-head" id="detailHead"></div>
+        <div class="detail-body" id="detailBody" data-c="organism:JobDetail"></div>
+      </aside>
+    </div>
+  </div>
+</div>
+
+<!-- organism: EmployeePicker (atom: Dialog modal) -->
+<dialog class="picker" id="picker" data-c="organism:EmployeePicker">
+  <div class="picker-inner">
+    <div class="picker-head">
+      <h2>Who are you?</h2>
+      <p>We'll show your week first. Saved on this device.</p>
+      <label class="search-field" data-c="molecule:SearchField">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+        <input class="input" id="pickerInput" placeholder="Search your name" autocomplete="off" aria-label="Search your name">
+      </label>
+    </div>
+    <div class="picker-list" id="pickerList" data-c="atom:Command"></div>
+    <div class="picker-foot">
+      <button class="btn btn-ghost" data-act="skip" data-c="atom:Button">Continue without choosing</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Wireframe aid -->
+<div class="atomic-ctl">
+  <span>Atomic</span>
+  <span class="legend">
+    <span><i class="dot" style="background:#ff6b6b"></i> A</span>
+    <span><i class="dot" style="background:#ffa94d"></i> M</span>
+    <span><i class="dot" style="background:#69db7c"></i> O</span>
+    <span><i class="dot" style="background:#4dabf7"></i> L</span>
+    <span><i class="dot" style="background:#da77f2"></i> P</span>
+  </span>
+  <select id="atomicSel" aria-label="Show Atomic Design levels">
+    <option value="">Off</option>
+    <option value="atom">Atoms</option>
+    <option value="molecule">Molecules</option>
+    <option value="organism">Organisms</option>
+    <option value="layout page">Layouts + Pages</option>
+    <option value="atom molecule organism layout page">All</option>
+  </select>
+</div>
+
+<script>
+/* ---------------- Dummy data (no network) ---------------- */
+const EMP = {};
+[[1,'Juan','Perez','Supervisor'],[2,'Pedro','Lopez','Labor'],[3,'Luis','Garcia','Labor'],[4,'Ana','Torres','Labor'],
+ [5,'Maria','Gomez','Driver'],[6,'Carlos','Ruiz','Labor'],[7,'Jose','Martinez','Operator'],[8,'Miguel','Sanchez','Labor'],
+ [9,'Laura','Diaz','Supervisor'],[10,'Diego','Romero','Labor'],[11,'Sofia','Herrera','Shop'],[12,'Andres','Castro','Labor'],
+ [13,'Elena','Vargas','Labor'],[14,'Ricardo','Flores','Driver'],[15,'Tomas','Rivera','Labor'],[16,'Pablo','Morales','Labor','Terminated']
+].forEach(([id,first,last,title,status='Active'])=>EMP[id]={id,first,last,title,status});
+
+const JOBS = {
+  157:{number:'2402',name:'Smith Residence',address:'123 Oak St, Dallas, TX 75201'},
+  158:{number:'2415',name:'Oak Plaza Remodel',address:'4500 Main St, Dallas, TX 75226'},
+  159:{number:'2421',name:'Riverside Warehouse',address:'880 Industrial Blvd, Irving, TX 75038'},
+  160:{number:'2433',name:'Greenway Clinic',address:'2100 Greenway Dr, Plano, TX 75093'},
+  161:{number:'2440',name:'Lakeview Apartments',address:'77 Lakeview Ct, Garland, TX 75040'},
+  162:{number:'2447',name:'North Yard Crushing',address:''},
+  163:{number:'2451',name:'Harbor Bank Lobby',address:'300 Commerce St, Dallas, TX 75202'},
+};
+Object.entries(JOBS).forEach(([id,j])=>j.id=+id);
+
+// wd: 0=Sun ... 6=Sat (same template for every week in this wireframe)
+const SCHED = [
+  {id:1, wd:1,job:157,time:'07:00',crew:[2,1,3],comment:''},
+  {id:2, wd:1,job:158,time:'08:30',crew:[4,9,10],comment:'Bring the drywall lift.'},
+  {id:3, wd:1,job:162,time:'06:30',crew:[7,14],comment:''},
+  {id:4, wd:2,job:157,time:'07:00',crew:[1,2,3,6],comment:'Inspection at 10 AM — keep the site clear.'},
+  {id:5, wd:2,job:159,time:'07:30',crew:[8,9,12,13,15],comment:'Gate code 4471.\nPark on the north side; the loading dock is reserved for the concrete truck until 10 AM.\nBring harnesses for the mezzanine work and check in with the site manager before starting.'},
+  {id:6, wd:2,job:160,time:'09:00',crew:[5],comment:''},
+  {id:7, wd:2,job:163,time:'13:00',crew:[],comment:''},
+  {id:8, wd:3,job:159,time:'06:00',crew:[1,2,3,6,7,8,9,10,12,13,14,15],comment:'Concrete pour. All hands.'},
+  {id:9, wd:3,job:161,time:'08:00',crew:[4,11],comment:''},
+  {id:10,wd:3,job:160,time:'08:30',crew:[5],comment:''},
+  {id:11,wd:3,job:999,time:'10:00',crew:[16],comment:''},
+  {id:12,wd:4,job:161,time:'07:00',crew:[4,11,13],comment:''},
+  {id:13,wd:4,job:157,time:'07:00',crew:[1,2,6],comment:''},
+  {id:14,wd:4,job:158,time:'08:30',crew:[9,10,12],comment:''},
+  {id:15,wd:5,job:157,time:'07:00',crew:[1,2,3],comment:'Final walkthrough with the owner.'},
+  {id:16,wd:5,job:163,time:'07:30',crew:[6,8,9,10],comment:''},
+  {id:17,wd:6,job:162,time:'07:00',crew:[7,14],comment:'Half day.'},
+];
+const ABS = [
+  {wd:1,emp:5,type:'Off',comment:'Doctor appointment'},{wd:1,emp:6,type:'Vacation',comment:''},{wd:1,emp:8,type:'Off',comment:''},
+  {wd:2,emp:4,type:'Sick',comment:'Flu'},{wd:2,emp:10,type:'Off',comment:''},
+  {wd:4,emp:3,type:'Vacation',comment:'Back Monday'},{wd:4,emp:5,type:'Off',comment:''},{wd:4,emp:8,type:'Training',comment:'Safety course'},
+  {wd:5,emp:4,type:'Vacation',comment:''},{wd:5,emp:11,type:'Off',comment:''},
+];
+
+/* ---------------- State ---------------- */
+const state = {week:0, day:null, entry:null, filter:null, mode:'everyone', me:null};
+
+/* ---------------- Helpers ---------------- */
+const $ = s=>document.querySelector(s);
+const esc = s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const sameDay=(a,b)=>a.toDateString()===b.toDateString();
+const startOfWeek=d=>addDays(new Date(d.getFullYear(),d.getMonth(),d.getDate()),-d.getDay());
+const weekStart=()=>addDays(startOfWeek(new Date()),state.week*7);
+const fmt=(d,o)=>d.toLocaleDateString('en-US',o);
+const fmtTime=t=>{const[h,m]=t.split(':').map(Number);return `${h%12||12}:${String(m).padStart(2,'0')} ${h<12?'AM':'PM'}`};
+const initials=e=>e.first[0]+e.last[0];
+const full=e=>`${e.first} ${e.last}`;
+const short=e=>`${e.first} ${e.last[0]}.`;
+const hlId=()=>state.filter?.type==='employee'?state.filter.id:state.me;
+const isSup=e=>e.title==='Supervisor';
+
+const ICON = {
+  clock:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  pin:'<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>',
+  users:'<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></svg>',
+  cal:'<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
+  left:'<svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>',
+  right:'<svg viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>',
+  x:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+  user:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>',
+  inbox:'<svg viewBox="0 0 24 24"><path d="M4 13h4l2 3h4l2-3h4M5 5h14l1 8v6H4v-6z"/></svg>',
+};
+const ico = n=>`<span class="icon" data-c="atom:Icon">${ICON[n]}</span>`;
+
+/* ---------------- Data shaping (buildWeek + filters) ---------------- */
+function resolveEntry(e){
+  const job = JOBS[e.job] || {id:e.job, number:String(e.job), name:'Unknown job', address:'', unknown:true};
+  const crew = e.crew.map(id=>EMP[id] || {id,first:'Employee',last:'#'+id,title:''})
+    .sort((a,b)=>(isSup(b)-isSup(a)) || a.first.localeCompare(b.first));
+  return {...e, jobObj:job, crewList:crew};
+}
+function activeFilter(){
+  if(state.filter) return state.filter;
+  if(state.mode==='mine' && state.me) return {type:'employee', id:state.me};
+  return null;
+}
+function buildDays(){
+  const s = weekStart(), f = activeFilter(), now = new Date();
+  return Array.from({length:7},(_,i)=>{
+    let entries = SCHED.filter(e=>e.wd===i).map(resolveEntry)
+      .sort((a,b)=>a.time.localeCompare(b.time) || a.jobObj.number.localeCompare(b.jobObj.number));
+    let abs = ABS.filter(a=>a.wd===i).map(a=>({...a, empObj:EMP[a.emp]}));
+    if(f?.type==='job'){ entries = entries.filter(e=>e.job===f.id); abs = []; }
+    if(f?.type==='employee'){ entries = entries.filter(e=>e.crew.includes(f.id)); abs = abs.filter(a=>a.emp===f.id); }
+    const date = addDays(s,i);
+    return {i, date, entries, abs, today:sameDay(date,now)};
+  });
+}
+const emptyText = ()=> (!state.filter && state.mode==='mine' && state.me) ? 'Not scheduled' : 'No jobs';
+
+/* ---------------- Component renderers ---------------- */
+const DateLabel = (d,row=false)=>`<span class="date-label${row?' row':''}" data-c="molecule:DateLabel">
+  <span class="dow">${fmt(d.date,{weekday:'short'}).toUpperCase()}</span><span class="dnum">${d.date.getDate()}</span>
+  ${d.today?'<span class="badge badge-today" data-c="atom:Badge">Today</span>':''}</span>`;
+
+const CrewSummary = crew=>{
+  if(!crew.length) return `<span class="crew-sum" data-c="molecule:CrewSummary">${ICON.users}<span class="no-crew">No crew assigned</span></span>`;
+  const max=3, names=crew.slice(0,max).map(short).join(', ');
+  return `<span class="crew-sum" data-c="molecule:CrewSummary">${ICON.users}${esc(names)}${crew.length>max?` <b>+${crew.length-max}</b>`:''}</span>`;
+};
+
+const JobCard = (e,variant)=>{
+  const hl = hlId();
+  const crew = variant==='full'
+    ? (e.crewList.length ? `<ul class="crew-list">${e.crewList.map(c=>`<li class="${c.id===hl?'is-me':''}" data-c="molecule:CrewMember"><span>${esc(full(c))}</span>${isSup(c)?'<span class="badge badge-sup" data-c="atom:Badge">Sup</span>':''}</li>`).join('')}</ul>`
+       : '<div class="no-crew">No crew assigned</div>')
+    : CrewSummary(e.crewList);
+  return `<button class="job-card ${variant}${e.jobObj.unknown?' is-unknown':''}${state.entry===e.id?' selected':''}" data-entry="${e.id}" data-c="organism:JobCard(${variant})">
+    <div class="jc-top"><span class="jc-num">#${esc(e.jobObj.number)}</span><span class="info-row" data-c="molecule:InfoRow">${ICON.clock}${fmtTime(e.time)}</span></div>
+    <div class="jc-name">${esc(e.jobObj.name)}</div>${crew}</button>`;
+};
+
+const AbsenceItem = (a,compact=false)=>`<div class="absence${compact?' compact':''}${a.emp===hlId()?' is-me':''}" data-c="molecule:AbsenceItem">
+  <span class="abs-name">${esc(full(a.empObj))}</span><span class="badge badge-abs" data-c="atom:Badge">${esc(a.type)}</span>
+  ${a.comment?`<p class="abs-comment">${esc(a.comment)}</p>`:''}</div>`;
+
+const AbsenceList = (abs,compact)=> abs.length
+  ? `<div class="abs-list" data-c="organism:AbsenceList">${abs.map(a=>AbsenceItem(a,compact)).join('')}</div>` : '';
+
+const EmptyState = (text,inline=false)=> inline
+  ? `<span class="empty-inline" data-c="molecule:EmptyState">${text}</span>`
+  : `<div class="empty-state" data-c="molecule:EmptyState">${ICON.inbox}<span>${text}</span></div>`;
+
+/* Phone: WeekList → DayRow */
+function WeekList(ds){
+  const hl = hlId();
+  return `<div class="week-list" data-c="organism:WeekList">${ds.map(d=>`
+    <button class="day-row${d.today?' is-today':''}" data-day="${d.i}" data-c="organism:DayRow">
+      ${DateLabel(d)}
+      <span class="chips">${d.entries.length
+        ? d.entries.map(e=>`<span class="chip${hl&&e.crew.includes(hl)?' is-me':''}" data-c="atom:Chip">${esc(e.jobObj.number)}</span>`).join('')
+        : EmptyState(emptyText(),true)}</span>
+      ${d.abs.length?`<span class="badge badge-abs" data-c="atom:Badge">${d.abs.length} off</span>`:'<span></span>'}
+      <span class="chev">${ICON.right}</span>
+    </button>`).join('')}</div>`;
+}
+
+/* Phone: DayAgenda */
+function DayAgenda(d){
+  return `<div class="agenda" data-c="organism:DayAgenda">
+    <div class="agenda-head">
+      <button class="icon-btn" data-act="back" data-c="atom:IconButton" aria-label="Back to week">${ICON.left}</button>
+      <div class="agenda-title">
+        <h2>${fmt(d.date,{weekday:'long'})}${d.today?' <span class="badge badge-today" data-c="atom:Badge">Today</span>':''}</h2>
+        <p>${fmt(d.date,{month:'long',day:'numeric',year:'numeric'})} · ${d.entries.length} job${d.entries.length===1?'':'s'}</p>
+      </div>
+      <button class="icon-btn" data-act="prevDay" data-c="atom:IconButton" aria-label="Previous day">${ICON.left}</button>
+      <button class="icon-btn" data-act="nextDay" data-c="atom:IconButton" aria-label="Next day">${ICON.right}</button>
+    </div>
+    <div class="cards">${d.entries.length ? d.entries.map(e=>JobCard(e,'compact')).join('') : EmptyState(emptyText())}</div>
+    ${d.abs.length?`<div class="section-title">Absent (${d.abs.length})</div>${AbsenceList(d.abs)}`:''}
+  </div>`;
+}
+
+/* Tablet+: WeekGrid → DayColumn */
+function WeekGrid(ds){
+  return `<div class="week-grid" data-c="organism:WeekGrid">${ds.map(d=>`
+    <section class="day-col${d.today?' is-today':''}" data-c="organism:DayColumn">
+      <header class="col-head">${DateLabel(d,true)}<span class="count">${d.entries.length||''}</span></header>
+      <div class="col-body">${d.entries.length ? d.entries.map(e=>JobCard(e,'full')).join('') : EmptyState(emptyText())}</div>
+      ${d.abs.length?`<div class="col-abs"><div class="section-title">Absent (${d.abs.length})</div>${AbsenceList(d.abs,true)}</div>`:''}
+    </section>`).join('')}</div>`;
+}
+
+/* JobDetail */
+function renderDetail(){
+  const open = state.entry!==null;
+  $('#detail').classList.toggle('open',open);
+  $('#backdrop').classList.toggle('open',open);
+  if(!open) return;
+  const raw = SCHED.find(x=>x.id===state.entry), e = resolveEntry(raw), date = addDays(weekStart(),raw.wd), hl = hlId();
+  $('#detailHead').innerHTML = `<div class="titles"><span class="jc-num">#${esc(e.jobObj.number)}</span>
+      <h2 id="detailTitle">${esc(e.jobObj.name)}</h2></div>
+    <button class="icon-btn" data-act="close" data-c="atom:IconButton" aria-label="Close">${ICON.x}</button>`;
+  $('#detailBody').innerHTML = `
+    <div class="info-list">
+      <span class="info-row lg" data-c="molecule:InfoRow">${ICON.cal}${fmt(date,{weekday:'long',month:'long',day:'numeric',year:'numeric'})}</span>
+      <span class="info-row lg" data-c="molecule:InfoRow">${ICON.clock}Start ${fmtTime(e.time)}</span>
+      ${e.jobObj.address?`<span class="info-row lg map-link" data-c="molecule:MapLink">${ICON.pin}<a class="link" data-c="atom:Link" target="_blank" rel="noopener noreferrer"
+        href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(e.jobObj.address)}">${esc(e.jobObj.address)}</a></span>`:''}
+    </div>
+    <div class="section-title">Crew (${e.crewList.length})</div>
+    ${e.crewList.length ? `<div class="crew-stack">${e.crewList.map(c=>`
+      <div class="crew-member${c.id===hl?' is-me':''}" data-c="molecule:CrewMember">
+        <span class="avatar${c.id===hl?' is-me':''}">${esc(initials(c))}</span><span class="cm-name">${esc(full(c))}</span>
+        <span class="badge${isSup(c)?' badge-sup':''}" data-c="atom:Badge">${esc(c.title||'—')}</span>
+      </div>`).join('')}</div>` : EmptyState('No crew assigned')}
+    ${e.comment?`<div class="section-title">Comment</div><p class="comment">${esc(e.comment)}</p>`:''}`;
+}
+
+/* Header pieces */
+function renderHeader(){
+  const s = weekStart(), e = addDays(s,6);
+  $('#rangeLabel').textContent = `${fmt(s,{month:'short',day:'numeric'})} – ${fmt(e, s.getMonth()===e.getMonth()?{day:'numeric'}:{month:'short',day:'numeric'})}, ${e.getFullYear()}`;
+  const me = state.me && EMP[state.me];
+  $('#identityBtn').innerHTML = me
+    ? `<span class="avatar is-me" data-c="atom:Avatar">${esc(initials(me))}</span>${esc(me.first)}`
+    : `<span class="avatar" data-c="atom:Avatar">${ICON.user}</span>Who are you?`;
+  $('#modeToggle').hidden = !state.me;
+  document.querySelectorAll('#modeToggle [data-mode]').forEach(b=>b.setAttribute('aria-checked', String(b.dataset.mode===state.mode)));
+  const f = state.filter;
+  $('#filters').innerHTML = f ? `<span class="filter-chip" data-c="molecule:FilterChip">
+      ${f.type==='job' ? `Job ${esc(JOBS[f.id].number)}` : esc(full(EMP[f.id]))}
+      <button class="icon-btn" data-act="clearFilter" aria-label="Clear filter" data-c="atom:IconButton">${ICON.x}</button></span>` : '';
+}
+
+/* Search suggestions (searchCatalog) */
+function renderSuggest(q){
+  const box = $('#suggest'); q = q.trim().toLowerCase();
+  if(!q){ box.hidden = true; return; }
+  const jobs = Object.values(JOBS).filter(j=>j.number.includes(q)||j.name.toLowerCase().includes(q)).slice(0,5);
+  const emps = Object.values(EMP).filter(e=>e.status==='Active' && `${e.first} ${e.last}`.toLowerCase().includes(q)).slice(0,5);
+  box.innerHTML = (!jobs.length && !emps.length) ? '<div class="sg-empty">No matches</div>' :
+    (jobs.length?`<div class="sg-title">Jobs</div>${jobs.map(j=>`<button class="sg-item" data-act="filter" data-type="job" data-id="${j.id}"><span><b class="jc-num">#${esc(j.number)}</b> ${esc(j.name)}</span></button>`).join('')}`:'') +
+    (emps.length?`<div class="sg-title">Employees</div>${emps.map(e=>`<button class="sg-item" data-act="filter" data-type="employee" data-id="${e.id}"><span>${esc(full(e))}</span><span class="badge">${esc(e.title)}</span></button>`).join('')}`:'');
+  box.hidden = false;
+}
+
+/* EmployeePicker list */
+function renderPicker(q=''){
+  q = q.trim().toLowerCase();
+  const list = Object.values(EMP).filter(e=>e.status==='Active' && `${e.first} ${e.last}`.toLowerCase().includes(q))
+    .sort((a,b)=>a.first.localeCompare(b.first));
+  $('#pickerList').innerHTML = list.length ? list.map(e=>`
+    <button class="picker-item" data-act="pick" data-id="${e.id}">
+      <span class="avatar${e.id===state.me?' is-me':''}">${esc(initials(e))}</span><span class="pi-name">${esc(full(e))}</span>
+      <span class="badge${isSup(e)?' badge-sup':''}">${esc(e.title)}</span></button>`).join('')
+    : '<div class="sg-empty">No matches</div>';
+}
+
+/* ---------------- Render ---------------- */
+function render(){
+  const ds = buildDays();
+  renderHeader();
+  $('#phone').innerHTML = state.day===null ? WeekList(ds) : DayAgenda(ds[state.day]);
+  $('#grid').innerHTML = WeekGrid(ds);
+  renderDetail();
+}
+
+/* ---------------- Events ---------------- */
+document.addEventListener('click', ev=>{
+  if(!ev.target.closest('.search')) $('#suggest').hidden = true;
+  const t = ev.target.closest('[data-act],[data-day],[data-entry]');
+  if(!t) return;
+  if(t.dataset.day!==undefined){ state.day = +t.dataset.day; window.scrollTo(0,0); return render(); }
+  if(t.dataset.entry!==undefined){ state.entry = +t.dataset.entry; return render(); }
+  switch(t.dataset.act){
+    case 'prevWeek': state.week--; break;
+    case 'nextWeek': state.week++; break;
+    case 'today': state.week = 0; if(state.day!==null) state.day = new Date().getDay(); break;
+    case 'back': state.day = null; break;
+    case 'prevDay': if(state.day===0){ state.week--; state.day = 6; } else state.day--; break;
+    case 'nextDay': if(state.day===6){ state.week++; state.day = 0; } else state.day++; break;
+    case 'close': state.entry = null; break;
+    case 'mode': state.mode = t.dataset.mode; break;
+    case 'clearFilter': state.filter = null; break;
+    case 'filter': state.filter = {type:t.dataset.type, id:+t.dataset.id}; $('#searchInput').value=''; $('#suggest').hidden = true; break;
+    case 'openPicker': $('#pickerInput').value=''; renderPicker(); $('#picker').showModal(); return;
+    case 'pick': state.me = +t.dataset.id; state.mode = 'mine'; $('#picker').close(); break;
+    case 'skip': state.me = null; state.mode = 'everyone'; $('#picker').close(); break;
+    default: return;
+  }
+  render();
+});
+document.addEventListener('keydown', ev=>{ if(ev.key==='Escape' && state.entry!==null){ state.entry = null; render(); } });
+$('#searchInput').addEventListener('input', ev=>renderSuggest(ev.target.value));
+$('#searchInput').addEventListener('focus', ev=>renderSuggest(ev.target.value));
+$('#pickerInput').addEventListener('input', ev=>renderPicker(ev.target.value));
+$('#atomicSel').addEventListener('change', ev=>document.body.dataset.show = ev.target.value);
+
+/* First visit: ask who you are */
+render();
+renderPicker();
+$('#picker').showModal();
+</script>
+</body>
+</html>

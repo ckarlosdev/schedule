@@ -1,0 +1,172 @@
+import { useMemo, useState } from 'react'
+import { AppShell } from '../../components/layouts/AppShell'
+import { ErrorState } from '../../components/molecules/ErrorState'
+import { AppHeader } from '../../components/organisms/AppHeader'
+import { EmployeePicker } from '../../components/organisms/EmployeePicker'
+import { useCatalogs } from '../../hooks/useCatalogs'
+import { useIdentity } from '../../hooks/useIdentity'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
+import { useMode } from '../../hooks/useMode'
+import { useScheduleParams } from '../../hooks/useScheduleParams'
+import { useWeekData } from '../../hooks/useWeekData'
+import { formatWeekRange, todayIso } from '../../lib/dates'
+import { jobNumberLabel } from '../../lib/names'
+import type { Identity, JobEntry } from '../../lib/schedule'
+import { GridSchedule } from './GridSchedule'
+import { PhoneSchedule } from './PhoneSchedule'
+import { ScheduleSkeleton } from './ScheduleSkeleton'
+import { scheduleView } from './scheduleView'
+
+/** The layout switch (design.md Decision 7): the week grid from 768px, the drill-down below. */
+const WIDE_QUERY = '(min-width: 768px)'
+
+interface IdentityPicker {
+  /**
+   * True on a first visit (or a rejected identity) once the employee catalog has data, and while
+   * the user is changing it.
+   */
+  open: boolean
+  /** Identity menu "Change". */
+  openToChange: () => void
+  onSelect: (employeeId: number) => void
+  onSkip: () => void
+  onOpenChange: (open: boolean) => void
+}
+
+/**
+ * When the "Who are you?" picker is open and what its actions do. It opens by itself while no
+ * identity is stored, but only once the employee catalog has data (so it never flashes an empty
+ * list; after a catalog error it waits for Retry), and on request from the identity menu.
+ * Dismissing it (Escape, overlay, close button) on a first visit counts as "Continue without
+ * choosing"; from "Change" it keeps the current identity.
+ */
+function useIdentityPicker(
+  identity: Identity | null,
+  hasEmployees: boolean,
+  chooseEmployee: (employeeId: number) => void,
+  skip: () => void,
+): IdentityPicker {
+  const [isChanging, setIsChanging] = useState(false)
+  const isFirstVisit = identity === null
+
+  return {
+    open: (isFirstVisit && hasEmployees) || isChanging,
+    openToChange: () => setIsChanging(true),
+    onSelect: (employeeId) => {
+      chooseEmployee(employeeId)
+      setIsChanging(false)
+    },
+    onSkip: () => {
+      skip()
+      setIsChanging(false)
+    },
+    onOpenChange: (open) => {
+      if (open) {
+        return
+      }
+      if (isFirstVisit) {
+        skip()
+      }
+      setIsChanging(false)
+    },
+  }
+}
+
+/**
+ * Keeps the last open entry while the detail panel animates closed, so its content does not vanish
+ * mid-animation. Returns the open entry when there is one.
+ */
+function usePanelEntry(openEntry: JobEntry | undefined): JobEntry | undefined {
+  const [lastEntry, setLastEntry] = useState(openEntry)
+  if (openEntry !== undefined && openEntry !== lastEntry) {
+    // Adjusting state while rendering: React re-renders right away, before committing.
+    setLastEntry(openEntry)
+  }
+  return openEntry ?? lastEntry
+}
+
+/**
+ * The schedule (route `/`). The only component that reads the URL, the device preferences and the
+ * data; everything below it is presentational. The header stays on screen in every state, so the
+ * week can be changed while loading or after an error.
+ */
+export function SchedulePage() {
+  const params = useScheduleParams()
+  const { week, day, entry, searchFilter } = params
+  const { days, isLoading, error, refetch } = useWeekData(week)
+  const { jobs, employees, hasEmployees } = useCatalogs()
+  const { identity, employee, chooseEmployee, skip } = useIdentity()
+  const { mode, setMode } = useMode()
+  const picker = useIdentityPicker(identity, hasEmployees, chooseEmployee, skip)
+  const isWide = useMediaQuery(WIDE_QUERY)
+  const today = todayIso()
+
+  const view = useMemo(
+    () => scheduleView({ days, mode, identity, employee, searchFilter, entryId: entry, jobs, employees }),
+    [days, mode, identity, employee, searchFilter, entry, jobs, employees],
+  )
+  const panelEntry = usePanelEntry(view.openEntry)
+
+  const header = (
+    <AppHeader
+      rangeLabel={formatWeekRange(week)}
+      onPreviousWeek={() => params.stepWeek(-1)}
+      onNextWeek={() => params.stepWeek(1)}
+      onToday={params.goToToday}
+      jobs={jobs}
+      employees={employees}
+      onSearchSelect={params.setSearchFilter}
+      employeeName={view.employeeName}
+      onChangeIdentity={picker.openToChange}
+      // "Clear" goes back to "Everyone" without asking again on this device.
+      onClearIdentity={skip}
+      mode={mode}
+      onModeChange={setMode}
+      filterLabel={view.filterLabel}
+      onClearFilter={params.clearSearchFilter}
+    />
+  )
+
+  let content
+  if (error) {
+    content = <ErrorState message="Couldn't load the schedule." onRetry={refetch} />
+  } else if (isLoading || !view.visibleDays) {
+    content = <ScheduleSkeleton variant={isWide ? 'grid' : 'list'} />
+  } else {
+    const Schedule = isWide ? GridSchedule : PhoneSchedule
+    content = (
+      <Schedule
+        days={view.visibleDays}
+        today={today}
+        emptyMessage={view.emptyMessage}
+        hideEmptyWithAbsences={view.hideEmptyWithAbsences}
+        highlightEmployeeId={view.highlightEmployeeId}
+        highlightIsSelf={view.highlightIsSelf}
+        day={day}
+        openEntry={view.openEntry}
+        panelEntry={panelEntry}
+        panelTitle={panelEntry ? `${jobNumberLabel(panelEntry.number)} ${panelEntry.name}` : ''}
+        onSelectDay={params.openDay}
+        onCloseDay={params.closeDay}
+        onStepDay={params.stepDay}
+        onStepWeek={params.stepWeek}
+        onSelectEntry={params.openEntry}
+        onCloseEntry={params.closeEntry}
+      />
+    )
+  }
+
+  return (
+    <>
+      <AppShell header={header}>{content}</AppShell>
+      <EmployeePicker
+        open={picker.open}
+        onOpenChange={picker.onOpenChange}
+        employees={employees}
+        selectedEmployeeId={identity !== null && 'employeeId' in identity ? identity.employeeId : null}
+        onSelect={picker.onSelect}
+        onSkip={picker.onSkip}
+      />
+    </>
+  )
+}

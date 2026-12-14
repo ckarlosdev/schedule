@@ -1,0 +1,175 @@
+import { useRef } from 'react'
+import type { Employee, Job } from '../../../api/types'
+import { cx } from '../../atoms/internal/cx'
+import { FilterChip } from '../../molecules/FilterChip'
+import { SegmentedControl, type SegmentedControlOption } from '../../molecules/SegmentedControl'
+import { WeekNavigator } from '../../molecules/WeekNavigator'
+import type { Mode } from '../../../lib/schedule'
+import { IdentityMenu } from '../IdentityMenu'
+import { ScheduleSearch, type SearchSelection } from '../ScheduleSearch'
+
+export interface AppHeaderProps {
+  /** The displayed week, already formatted (e.g. "Dec 6 – 12, 2026"). */
+  rangeLabel: string
+  onPreviousWeek: () => void
+  onNextWeek: () => void
+  onToday: () => void
+  /** Catalogs for the search suggestions. */
+  jobs: readonly Job[]
+  employees: readonly Employee[]
+  onSearchSelect: (selection: SearchSelection) => void
+  /** The chosen employee's full name, or null. The mode switch is shown only when it is set. */
+  employeeName: string | null
+  onChangeIdentity: () => void
+  onClearIdentity: () => void
+  mode: Mode
+  onModeChange: (mode: Mode) => void
+  /** The active search filter's label (e.g. "Job 2402"), or null when no filter is active. */
+  filterLabel: string | null
+  onClearFilter: () => void
+  className?: string
+}
+
+const MODE_OPTIONS: SegmentedControlOption<Mode>[] = [
+  { value: 'mine', label: 'My week' },
+  { value: 'everyone', label: 'Everyone' },
+]
+
+/*
+ * Grid areas (prototype `.app-header`). Rows for the mode switch and the filter exist only when
+ * those parts are shown, so a missing part leaves no empty row and no extra gap. The class strings
+ * are written out in full so Tailwind can find them.
+ */
+const PHONE_AREAS = {
+  segFilter:
+    "[grid-template-areas:'brand_identity'_'nav_nav'_'search_search'_'seg_seg'_'filter_filter']",
+  seg: "[grid-template-areas:'brand_identity'_'nav_nav'_'search_search'_'seg_seg']",
+  filter: "[grid-template-areas:'brand_identity'_'nav_nav'_'search_search'_'filter_filter']",
+  none: "[grid-template-areas:'brand_identity'_'nav_nav'_'search_search']",
+} as const
+
+/*
+ * From 768px to 1279px the prototype's single row (about 1020px with the mode switch) does not fit,
+ * so the search and the mode switch move to a second row. The single row starts at 1280px.
+ */
+const MEDIUM_AREAS = {
+  segFilter:
+    "md:[grid-template-areas:'brand_nav_identity'_'search_search_seg'_'filter_filter_filter']",
+  seg: "md:[grid-template-areas:'brand_nav_identity'_'search_search_seg']",
+  filter: "md:[grid-template-areas:'brand_nav_identity'_'search_search_search'_'filter_filter_filter']",
+  none: "md:[grid-template-areas:'brand_nav_identity'_'search_search_search']",
+} as const
+
+const WIDE_AREAS = {
+  filter:
+    "xl:[grid-template-areas:'brand_nav_search_seg_identity'_'filter_filter_filter_filter_filter']",
+  none: "xl:[grid-template-areas:'brand_nav_search_seg_identity']",
+} as const
+
+/** The area set's key for the parts that are shown. */
+function areasKey(hasSeg: boolean, hasFilter: boolean): keyof typeof PHONE_AREAS {
+  if (hasSeg && hasFilter) return 'segFilter'
+  if (hasSeg) return 'seg'
+  if (hasFilter) return 'filter'
+  return 'none'
+}
+
+/**
+ * The app's top bar (prototype `.app-header`): brand, identity pill, week navigation, search, the
+ * "My week" / "Everyone" switch (only with a chosen employee) and the active filter chip (only when
+ * a filter is active). One column pair on phones; two rows (plus the filter row) from 768px; one
+ * row (plus the filter row) from 1280px.
+ *
+ * It owns the translucent, blurred background and the bottom border; the AppShell layout makes it
+ * sticky.
+ */
+export function AppHeader({
+  rangeLabel,
+  onPreviousWeek,
+  onNextWeek,
+  onToday,
+  jobs,
+  employees,
+  onSearchSelect,
+  employeeName,
+  onChangeIdentity,
+  onClearIdentity,
+  mode,
+  onModeChange,
+  filterLabel,
+  onClearFilter,
+  className,
+}: AppHeaderProps) {
+  const hasSeg = employeeName !== null
+  const hasFilter = filterLabel !== null
+  const headerRef = useRef<HTMLElement>(null)
+
+  // "Clear filter" removes itself, which would drop keyboard focus to the page body: move it to
+  // the search field, where a new filter starts.
+  function handleClearFilter() {
+    onClearFilter()
+    headerRef.current?.querySelector<HTMLInputElement>('[role="combobox"]')?.focus()
+  }
+
+  return (
+    <header
+      ref={headerRef}
+      className={cx(
+        'grid grid-cols-[1fr_auto] gap-2.5 px-3 py-2.5',
+        PHONE_AREAS[areasKey(hasSeg, hasFilter)],
+        'md:grid-cols-[auto_1fr_auto] md:items-center md:gap-x-4 md:px-5 md:py-3',
+        MEDIUM_AREAS[areasKey(hasSeg, hasFilter)],
+        'xl:grid-cols-[auto_auto_minmax(200px,1fr)_auto_auto]',
+        hasFilter ? WIDE_AREAS.filter : WIDE_AREAS.none,
+        'border-b border-border bg-[rgba(11,14,20,0.86)] backdrop-blur-[12px]',
+        className,
+      )}
+    >
+      {/* Prototype `.brand` + `.logo`. The app name is the page's level-one heading. */}
+      <h1 className="m-0 flex items-center gap-2.5 text-base font-bold [grid-area:brand]">
+        <span aria-hidden="true" className="size-7 shrink-0 rounded-lg bg-linear-135 from-accent to-today" />
+        Schedule
+      </h1>
+
+      <IdentityMenu
+        employeeName={employeeName}
+        onChange={onChangeIdentity}
+        onClear={onClearIdentity}
+        className="min-w-0 justify-self-end [grid-area:identity]"
+      />
+
+      <WeekNavigator
+        rangeLabel={rangeLabel}
+        onPrevious={onPreviousWeek}
+        onNext={onNextWeek}
+        onToday={onToday}
+        // Prototype `.app-header .week-nav .range{min-width:170px}` from 768px.
+        className="[grid-area:nav] md:[&>span]:min-w-[170px]"
+      />
+
+      <ScheduleSearch
+        jobs={jobs}
+        employees={employees}
+        onSelect={onSearchSelect}
+        className="[grid-area:search]"
+      />
+
+      {hasSeg && (
+        <SegmentedControl
+          label="Schedule mode"
+          options={MODE_OPTIONS}
+          value={mode}
+          onChange={onModeChange}
+          className="[grid-area:seg]"
+        />
+      )}
+
+      {hasFilter && (
+        // Prototype `.filters`.
+        <div className="flex flex-wrap gap-2 [grid-area:filter]">
+          <FilterChip label={filterLabel} onClear={handleClearFilter} />
+        </div>
+      )}
+    </header>
+  )
+}

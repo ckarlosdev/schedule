@@ -1,0 +1,15 @@
+# Dependency build scripts (pnpm 11: strictDepBuilds is on by default, so any
+# unreviewed build script fails the install). No dependency needs a build script:
+# Vite 8 (Rolldown), Tailwind (oxide) and Playwright ship prebuilt binaries
+# through optional platform packages.
+allowBuilds:
+  # macOS-only optional dep of Vite. Its "install" script runs node-gyp rebuild,
+  # but the package already ships a prebuilt binary, so the build is not needed.
+  fsevents: false
+
+# Added by pnpm on the first install: these exact versions (resolved by the
+# previous npm lockfile) were younger than the default minimumReleaseAge (1 day).
+minimumReleaseAgeExclude:
+  - '@testing-library/user-event@14.6.14'
+  - '@vitejs/plugin-react@6.3.1'
+  - vite@8.4.1
