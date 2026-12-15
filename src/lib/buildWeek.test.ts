@@ -1,9 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { makeAbsence, makeEmployee, makeJob, makeSchedule } from '../test/factories'
 import { buildWeek, employeeName, indexEmployees, indexJobs, UNKNOWN_JOB_NAME } from './buildWeek'
+import { weekDays, type IsoDate } from './dates'
 
 const WEEK_START = '2026-11-29'
 const MONDAY = '2026-11-30'
+const TUESDAY = '2026-12-01'
+const WEDNESDAY = '2026-12-02'
+
+/** Every date of the week that contains `date` is published. */
+function allPublished(date: IsoDate): ReadonlySet<IsoDate> {
+  return new Set(weekDays(date))
+}
+
+/** The whole week of Nov 29 - Dec 5, 2026 is published (the pre-publication behavior). */
+const PUBLISHED = allPublished(WEEK_START)
 
 const smithResidence = makeJob({
   jobsId: 157,
@@ -37,7 +48,7 @@ function dayOf(days: ReturnType<typeof buildWeek>, date: string) {
 describe('buildWeek', () => {
   describe('week shape', () => {
     it('returns seven days, Sunday to Saturday, even with no records', () => {
-      const days = buildWeek([], [], jobsById, employeesById, WEEK_START)
+      const days = buildWeek([], [], PUBLISHED, jobsById, employeesById, WEEK_START)
 
       expect(days.map((day) => day.date)).toEqual([
         '2026-11-29',
@@ -55,7 +66,7 @@ describe('buildWeek', () => {
     })
 
     it('normalizes a mid-week start date to its Sunday', () => {
-      const days = buildWeek([], [], jobsById, employeesById, '2026-12-02')
+      const days = buildWeek([], [], PUBLISHED, jobsById, employeesById, '2026-12-02')
 
       expect(days[0]?.date).toBe('2026-11-29')
       expect(days[6]?.date).toBe('2026-12-05')
@@ -74,7 +85,7 @@ describe('buildWeek', () => {
         makeAbsence({ id: 3, employeesId: 33, date: '2026-12-06' }),
       ]
 
-      const days = buildWeek(schedules, absences, jobsById, employeesById, WEEK_START)
+      const days = buildWeek(schedules, absences, PUBLISHED, jobsById, employeesById, WEEK_START)
 
       expect(days.flatMap((day) => day.jobs.map((job) => [day.date, job.id]))).toEqual([
         ['2026-11-29', 2],
@@ -92,9 +103,119 @@ describe('buildWeek', () => {
       ]
       const snapshot = structuredClone(schedules)
 
-      buildWeek(schedules, [], jobsById, employeesById, WEEK_START)
+      buildWeek(schedules, [], PUBLISHED, jobsById, employeesById, WEEK_START)
 
       expect(schedules).toEqual(snapshot)
+    })
+  })
+
+  describe('Show schedule data only on published days', () => {
+    // Jobs and absences on Monday, Tuesday and Wednesday (spec "Partially published week").
+    const schedules = [
+      makeSchedule({ jobSchedulesId: 1, jobsId: 157, date: MONDAY, startTime: '07:00:00', employeesIds: [33, 34] }),
+      makeSchedule({ jobSchedulesId: 2, jobsId: 157, date: TUESDAY, startTime: '08:00:00', employeesIds: [34] }),
+      makeSchedule({ jobSchedulesId: 3, jobsId: 157, date: WEDNESDAY, startTime: '09:00:00', employeesIds: [33] }),
+      makeSchedule({ jobSchedulesId: 4, jobsId: 999, date: WEDNESDAY, startTime: '10:00:00' }),
+    ]
+    const absences = [
+      makeAbsence({ id: 1, employeesId: 35, date: MONDAY, absenceType: 'Off' }),
+      makeAbsence({ id: 2, employeesId: 35, date: TUESDAY, absenceType: 'Sick' }),
+      makeAbsence({ id: 3, employeesId: 34, date: WEDNESDAY, absenceType: 'Vacation' }),
+    ]
+
+    it('Partially published week: Monday and Tuesday show their jobs and absences; Wednesday shows none, even though records exist', () => {
+      const days = buildWeek(schedules, absences, new Set([MONDAY, TUESDAY]), jobsById, employeesById, WEEK_START)
+
+      const monday = dayOf(days, MONDAY)
+      expect(monday.isPublished).toBe(true)
+      expect(monday.jobs.map((job) => job.id)).toEqual([1])
+      expect(monday.absences.map((absence) => absence.id)).toEqual([1])
+
+      const tuesday = dayOf(days, TUESDAY)
+      expect(tuesday.isPublished).toBe(true)
+      expect(tuesday.jobs.map((job) => job.id)).toEqual([2])
+      expect(tuesday.absences.map((absence) => absence.id)).toEqual([2])
+
+      expect(dayOf(days, WEDNESDAY)).toEqual({ date: WEDNESDAY, isPublished: false, jobs: [], absences: [] })
+    })
+
+    it('Partially published week: an unpublished day is still one of the seven days, in order', () => {
+      const days = buildWeek(schedules, absences, new Set([MONDAY, TUESDAY]), jobsById, employeesById, WEEK_START)
+
+      expect(days.map((day) => [day.date, day.isPublished])).toEqual([
+        ['2026-11-29', false],
+        [MONDAY, true],
+        [TUESDAY, true],
+        [WEDNESDAY, false],
+        ['2026-12-03', false],
+        ['2026-12-04', false],
+        ['2026-12-05', false],
+      ])
+    })
+
+    it('a published day is unchanged by the gate: the same jobs and absences as in a fully published week, with isPublished true', () => {
+      const partial = buildWeek(schedules, absences, new Set([MONDAY, TUESDAY]), jobsById, employeesById, WEEK_START)
+      const full = buildWeek(schedules, absences, PUBLISHED, jobsById, employeesById, WEEK_START)
+
+      expect(dayOf(partial, MONDAY)).toEqual(dayOf(full, MONDAY))
+      expect(dayOf(partial, TUESDAY)).toEqual(dayOf(full, TUESDAY))
+      expect(dayOf(partial, MONDAY)).toMatchObject({ isPublished: true })
+      expect(dayOf(partial, MONDAY).jobs[0]?.crew.map((member) => member.name)).toEqual(['Austin Brandt', 'Maria Lopez'])
+      expect(dayOf(partial, TUESDAY).absences).toEqual([
+        { id: 2, employeeId: 35, employeeName: 'Tom Gone', type: 'Sick', comment: '' },
+      ])
+    })
+
+    it('Fully published week: every day is published and shows its jobs and absences as before', () => {
+      const days = buildWeek(schedules, absences, PUBLISHED, jobsById, employeesById, WEEK_START)
+
+      expect(days.every((day) => day.isPublished)).toBe(true)
+      expect(days.flatMap((day) => day.jobs.map((job) => [day.date, job.id]))).toEqual([
+        [MONDAY, 1],
+        [TUESDAY, 2],
+        [WEDNESDAY, 3],
+        [WEDNESDAY, 4],
+      ])
+      expect(days.flatMap((day) => day.absences.map((absence) => [day.date, absence.id]))).toEqual([
+        [MONDAY, 1],
+        [TUESDAY, 2],
+        [WEDNESDAY, 3],
+      ])
+      expect(dayOf(days, WEDNESDAY).jobs[1]).toMatchObject({ name: 'Unknown job', isUnknownJob: true })
+    })
+
+    it('Nothing published: all seven days are listed, unpublished, with no jobs or absences', () => {
+      const days = buildWeek(schedules, absences, new Set(), jobsById, employeesById, WEEK_START)
+
+      expect(days).toEqual(
+        weekDays(WEEK_START).map((date) => ({ date, isPublished: false, jobs: [], absences: [] })),
+      )
+    })
+
+    it('Nothing published: published dates of other weeks do not publish any day of this week', () => {
+      const otherWeeks = new Set([...allPublished('2026-11-22'), ...allPublished('2026-12-06')])
+
+      const days = buildWeek(schedules, absences, otherWeeks, jobsById, employeesById, WEEK_START)
+
+      expect(days).toHaveLength(7)
+      expect(days.some((day) => day.isPublished || day.jobs.length > 0 || day.absences.length > 0)).toBe(false)
+    })
+
+    it('an unpublished Sunday and Saturday drop their records too (week boundaries)', () => {
+      const sunday = '2026-11-29'
+      const saturday = '2026-12-05'
+      const boundaryRecords = [
+        makeSchedule({ jobSchedulesId: 10, jobsId: 157, date: sunday }),
+        makeSchedule({ jobSchedulesId: 11, jobsId: 157, date: saturday }),
+      ]
+      const boundaryAbsences = [makeAbsence({ id: 10, employeesId: 33, date: saturday })]
+      const published = new Set(weekDays(WEEK_START).filter((date) => date !== sunday && date !== saturday))
+
+      const days = buildWeek(boundaryRecords, boundaryAbsences, published, jobsById, employeesById, WEEK_START)
+
+      expect(dayOf(days, sunday)).toEqual({ date: sunday, isPublished: false, jobs: [], absences: [] })
+      expect(dayOf(days, saturday)).toEqual({ date: saturday, isPublished: false, jobs: [], absences: [] })
+      expect(days.filter((day) => day.isPublished)).toHaveLength(5)
     })
   })
 
@@ -108,7 +229,7 @@ describe('buildWeek', () => {
         scheduleComment: 'Bring the ladder',
       })
 
-      const [job] = dayOf(buildWeek([schedule], [], jobsById, employeesById, WEEK_START), MONDAY).jobs
+      const [job] = dayOf(buildWeek([schedule], [], PUBLISHED, jobsById, employeesById, WEEK_START), MONDAY).jobs
 
       expect(job).toEqual({
         id: 1,
@@ -129,7 +250,7 @@ describe('buildWeek', () => {
     it('Known job: the job number shown is the job\'s number, never its internal ID', () => {
       const schedule = makeSchedule({ jobSchedulesId: 1, jobsId: 157, date: MONDAY })
 
-      const [job] = dayOf(buildWeek([schedule], [], jobsById, employeesById, WEEK_START), MONDAY).jobs
+      const [job] = dayOf(buildWeek([schedule], [], PUBLISHED, jobsById, employeesById, WEEK_START), MONDAY).jobs
 
       expect(job?.number).toBe('2559')
       expect(job?.number).not.toContain('157')
@@ -141,7 +262,7 @@ describe('buildWeek', () => {
         makeSchedule({ jobSchedulesId: 1, jobsId: 157, date: MONDAY }),
       ]
 
-      const { jobs } = dayOf(buildWeek(schedules, [], jobsById, employeesById, WEEK_START), MONDAY)
+      const { jobs } = dayOf(buildWeek(schedules, [], PUBLISHED, jobsById, employeesById, WEEK_START), MONDAY)
 
       expect(jobs).toHaveLength(2)
       const unknown = jobs.find((job) => job.id === 9)
@@ -161,7 +282,7 @@ describe('buildWeek', () => {
       const noAddress = makeJob({ jobsId: 200, number: '2600', name: 'Yard', address: '' })
       const schedule = makeSchedule({ jobSchedulesId: 1, jobsId: 200, date: MONDAY })
 
-      const [job] = dayOf(buildWeek([schedule], [], indexJobs([noAddress]), employeesById, WEEK_START), MONDAY).jobs
+      const [job] = dayOf(buildWeek([schedule], [], PUBLISHED, indexJobs([noAddress]), employeesById, WEEK_START), MONDAY).jobs
 
       expect(job?.address).toBe('')
       expect(job?.isUnknownJob).toBe(false)
@@ -170,7 +291,7 @@ describe('buildWeek', () => {
     it('turns a null schedule comment into an empty string', () => {
       const schedule = makeSchedule({ jobSchedulesId: 1, jobsId: 157, date: MONDAY, scheduleComment: null })
 
-      const [job] = dayOf(buildWeek([schedule], [], jobsById, employeesById, WEEK_START), MONDAY).jobs
+      const [job] = dayOf(buildWeek([schedule], [], PUBLISHED, jobsById, employeesById, WEEK_START), MONDAY).jobs
 
       expect(job?.comment).toBe('')
     })
@@ -179,7 +300,7 @@ describe('buildWeek', () => {
       const comment = 'Line one\nLine two\n\nLine four'
       const schedule = makeSchedule({ jobSchedulesId: 1, jobsId: 157, date: MONDAY, scheduleComment: comment })
 
-      const [job] = dayOf(buildWeek([schedule], [], jobsById, employeesById, WEEK_START), MONDAY).jobs
+      const [job] = dayOf(buildWeek([schedule], [], PUBLISHED, jobsById, employeesById, WEEK_START), MONDAY).jobs
 
       expect(job?.comment).toBe(comment)
     })
@@ -189,7 +310,7 @@ describe('buildWeek', () => {
     it('resolves crew members to "First Last" with their title and supervisor flag', () => {
       const schedule = makeSchedule({ jobSchedulesId: 1, jobsId: 157, date: MONDAY, employeesIds: [34, 33] })
 
-      const [job] = dayOf(buildWeek([schedule], [], jobsById, employeesById, WEEK_START), MONDAY).jobs
+      const [job] = dayOf(buildWeek([schedule], [], PUBLISHED, jobsById, employeesById, WEEK_START), MONDAY).jobs
 
       expect(job?.crew).toEqual([
         { id: 33, name: 'Austin Brandt', title: 'Supervisor', isSupervisor: true },
@@ -200,7 +321,7 @@ describe('buildWeek', () => {
     it('Terminated employee in an old schedule: that employee\'s name is shown in the crew', () => {
       const schedule = makeSchedule({ jobSchedulesId: 1, jobsId: 157, date: MONDAY, employeesIds: [35] })
 
-      const [job] = dayOf(buildWeek([schedule], [], jobsById, employeesById, WEEK_START), MONDAY).jobs
+      const [job] = dayOf(buildWeek([schedule], [], PUBLISHED, jobsById, employeesById, WEEK_START), MONDAY).jobs
 
       expect(job?.crew).toEqual([{ id: 35, name: 'Tom Gone', title: 'Driver', isSupervisor: false }])
     })
@@ -208,7 +329,7 @@ describe('buildWeek', () => {
     it('Terminated employee: an absence of a terminated employee still shows the name', () => {
       const absence = makeAbsence({ id: 1, employeesId: 35, date: MONDAY })
 
-      const [entry] = dayOf(buildWeek([], [absence], jobsById, employeesById, WEEK_START), MONDAY).absences
+      const [entry] = dayOf(buildWeek([], [absence], PUBLISHED, jobsById, employeesById, WEEK_START), MONDAY).absences
 
       expect(entry?.employeeName).toBe('Tom Gone')
     })
@@ -216,7 +337,7 @@ describe('buildWeek', () => {
     it('Employee missing from the catalog: a crew member is shown as "Employee #<id>" with no title', () => {
       const schedule = makeSchedule({ jobSchedulesId: 1, jobsId: 157, date: MONDAY, employeesIds: [404, 33] })
 
-      const [job] = dayOf(buildWeek([schedule], [], jobsById, employeesById, WEEK_START), MONDAY).jobs
+      const [job] = dayOf(buildWeek([schedule], [], PUBLISHED, jobsById, employeesById, WEEK_START), MONDAY).jobs
 
       expect(job?.crew).toEqual([
         { id: 33, name: 'Austin Brandt', title: 'Supervisor', isSupervisor: true },
@@ -227,7 +348,7 @@ describe('buildWeek', () => {
     it('Employee missing from the catalog: an absence is shown as "Employee #<id>"', () => {
       const absence = makeAbsence({ id: 1, employeesId: 404, date: MONDAY, absenceType: 'Sick' })
 
-      const [entry] = dayOf(buildWeek([], [absence], jobsById, employeesById, WEEK_START), MONDAY).absences
+      const [entry] = dayOf(buildWeek([], [absence], PUBLISHED, jobsById, employeesById, WEEK_START), MONDAY).absences
 
       expect(entry).toEqual({ id: 1, employeeId: 404, employeeName: 'Employee #404', type: 'Sick', comment: '' })
     })
@@ -248,7 +369,7 @@ describe('buildWeek', () => {
         absenceComment: 'Family event',
       })
 
-      const thursday = dayOf(buildWeek([], [absence], jobsById, employeesById, WEEK_START), '2026-12-03')
+      const thursday = dayOf(buildWeek([], [absence], PUBLISHED, jobsById, employeesById, WEEK_START), '2026-12-03')
 
       expect(thursday.absences).toEqual([
         { id: 5, employeeId: 34, employeeName: 'Maria Lopez', type: 'Off', comment: 'Family event' },
@@ -258,7 +379,7 @@ describe('buildWeek', () => {
     it('turns a null absence comment into an empty string', () => {
       const absence = makeAbsence({ id: 5, employeesId: 34, date: MONDAY, absenceComment: null })
 
-      const [entry] = dayOf(buildWeek([], [absence], jobsById, employeesById, WEEK_START), MONDAY).absences
+      const [entry] = dayOf(buildWeek([], [absence], PUBLISHED, jobsById, employeesById, WEEK_START), MONDAY).absences
 
       expect(entry?.comment).toBe('')
     })
@@ -270,7 +391,7 @@ describe('buildWeek', () => {
         makeAbsence({ id: 1, employeesId: 33, date: MONDAY, absenceType: 'Sick' }),
       ]
 
-      const day = dayOf(buildWeek([], absences, jobsById, employeesById, WEEK_START), MONDAY)
+      const day = dayOf(buildWeek([], absences, PUBLISHED, jobsById, employeesById, WEEK_START), MONDAY)
 
       expect(day.absences.map((absence) => [absence.employeeName, absence.id])).toEqual([
         ['Austin Brandt', 1],
@@ -294,7 +415,7 @@ describe('buildWeek', () => {
         makeSchedule({ jobSchedulesId: 11, jobsId: 2, date: MONDAY, startTime: '07:00:00' }),
       ]
 
-      const day = dayOf(buildWeek(schedules, [], jobs, employeesById, WEEK_START), MONDAY)
+      const day = dayOf(buildWeek(schedules, [], PUBLISHED, jobs, employeesById, WEEK_START), MONDAY)
 
       expect(day.jobs.map((job) => job.number)).toEqual(['2402', '2410'])
     })
@@ -306,7 +427,7 @@ describe('buildWeek', () => {
         makeSchedule({ jobSchedulesId: 12, jobsId: 3, date: MONDAY, startTime: '10:00:00' }),
       ]
 
-      const day = dayOf(buildWeek(schedules, [], jobs, employeesById, WEEK_START), MONDAY)
+      const day = dayOf(buildWeek(schedules, [], PUBLISHED, jobs, employeesById, WEEK_START), MONDAY)
 
       expect(day.jobs.map((job) => [job.startTime, job.number])).toEqual([
         ['06:30:00', '2410'],
@@ -323,7 +444,7 @@ describe('buildWeek', () => {
         makeSchedule({ jobSchedulesId: 13, jobsId: 3, date: MONDAY, startTime: '07:00:00' }),
       ]
 
-      const day = dayOf(buildWeek(schedules, [], jobs, employeesById, WEEK_START), MONDAY)
+      const day = dayOf(buildWeek(schedules, [], PUBLISHED, jobs, employeesById, WEEK_START), MONDAY)
 
       expect(day.jobs.map((job) => job.number)).toEqual(['998', '1000', '2402', '2410'])
     })
@@ -334,7 +455,7 @@ describe('buildWeek', () => {
         makeSchedule({ jobSchedulesId: 20, jobsId: 2, date: MONDAY, startTime: '07:00:00' }),
       ]
 
-      const day = dayOf(buildWeek(schedules, [], jobs, employeesById, WEEK_START), MONDAY)
+      const day = dayOf(buildWeek(schedules, [], PUBLISHED, jobs, employeesById, WEEK_START), MONDAY)
 
       expect(day.jobs.map((job) => job.id)).toEqual([20, 30])
     })
@@ -351,7 +472,7 @@ describe('buildWeek', () => {
       ])
       const schedule = makeSchedule({ jobSchedulesId: 1, jobsId: 157, date: MONDAY, employeesIds: [1, 2, 3, 4, 5, 6] })
 
-      const [job] = dayOf(buildWeek([schedule], [], jobsById, catalog, WEEK_START), MONDAY).jobs
+      const [job] = dayOf(buildWeek([schedule], [], PUBLISHED, jobsById, catalog, WEEK_START), MONDAY).jobs
 
       expect(job?.crew.map((member) => [member.name, member.isSupervisor])).toEqual([
         ['Bob Dunn', true],
@@ -366,7 +487,7 @@ describe('buildWeek', () => {
     it('No crew assigned: a schedule entry with no employees has an empty crew', () => {
       const schedule = makeSchedule({ jobSchedulesId: 1, jobsId: 157, date: MONDAY, employeesIds: [] })
 
-      const [job] = dayOf(buildWeek([schedule], [], jobsById, employeesById, WEEK_START), MONDAY).jobs
+      const [job] = dayOf(buildWeek([schedule], [], PUBLISHED, jobsById, employeesById, WEEK_START), MONDAY).jobs
 
       expect(job?.crew).toEqual([])
     })
@@ -376,7 +497,7 @@ describe('buildWeek', () => {
     it('Date near midnight UTC: an entry dated "2026-11-17" appears on Tuesday, November 17, 2026 (machine time zone; see timezone.test.ts for negative offsets)', () => {
       const schedule = makeSchedule({ jobSchedulesId: 1, jobsId: 157, date: '2026-11-17' })
 
-      const days = buildWeek([schedule], [], jobsById, employeesById, '2026-11-17')
+      const days = buildWeek([schedule], [], allPublished('2026-11-17'), jobsById, employeesById, '2026-11-17')
 
       expect(days.map((day) => day.jobs.length)).toEqual([0, 0, 1, 0, 0, 0, 0])
       expect(days[2]?.date).toBe('2026-11-17')

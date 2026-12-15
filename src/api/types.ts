@@ -1,5 +1,5 @@
 /**
- * Response shapes of the four read-only endpoints, exactly as observed on the running services.
+ * Response shapes of the five read-only endpoints, exactly as observed on the running services.
  * Dates are `YYYY-MM-DD` strings and times are `HH:mm:ss` strings; they are never parsed here.
  */
 
@@ -28,6 +28,19 @@ export interface AbsenceResponse {
   absenceType: string
   /** Observed as a string (possibly empty), but typed null-safe. */
   absenceComment: string | null
+}
+
+/**
+ * `GET {jobManagementUrl}/api/v2/job-management/published-days?from&to` item: one date the office
+ * has published. Only published dates may show schedules and absences (design.md Decision 2).
+ */
+export interface PublishedDayResponse {
+  /** Calendar date, `YYYY-MM-DD`. */
+  date: string
+  /** When the day was published, ISO date-time. Not displayed. */
+  publishedAt: string
+  /** Who published the day (e.g. "SYSTEM_FALLBACK"). Not displayed. */
+  publishedBy: string
 }
 
 /** `GET {gatewayUrl}/api/v1/job` item. */

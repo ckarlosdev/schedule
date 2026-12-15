@@ -36,9 +36,18 @@ const TODAY = todayIso()
 const THIS_WEEK = weekStartOf(TODAY)
 const JOBS_BY_ID = indexJobs(fixture.jobs)
 const EMPLOYEES_BY_ID = indexEmployees(fixture.employees)
+/** The fixture's published dates, as mock mode serves them (next week's Thu-Sat are not). */
+const PUBLISHED_DATES: ReadonlySet<IsoDate> = new Set(fixture.publishedDays.map((day) => day.date))
 
 function weekOf(weekStart: IsoDate): Day[] {
-  return buildWeek(fixture.schedules, fixture.absences, JOBS_BY_ID, EMPLOYEES_BY_ID, weekStartOf(weekStart))
+  return buildWeek(
+    fixture.schedules,
+    fixture.absences,
+    PUBLISHED_DATES,
+    JOBS_BY_ID,
+    EMPLOYEES_BY_ID,
+    weekStartOf(weekStart),
+  )
 }
 
 const WEEK = weekOf(THIS_WEEK)

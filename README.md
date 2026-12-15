@@ -1,6 +1,6 @@
 # Schedule Quickview
 
-A read-only, mobile-first web app that shows the weekly job and employee schedule, Sunday to Saturday. It joins the schedules and absences from the Job Management API with the job and employee catalogs from the API gateway, so employees can check on their phones where they work each day and who is on their crew. It is a static single-page app (React, TypeScript, Vite) with no server of its own, and it only ever sends `GET` requests.
+A read-only, mobile-first web app that shows the weekly job and employee schedule, Sunday to Saturday. It joins the schedules, absences and published days from the Job Management API with the job and employee catalogs from the API gateway, so employees can check on their phones where they work each day and who is on their crew. It is a static single-page app (React, TypeScript, Vite) with no server of its own, and it only ever sends `GET` requests. Only the days the office has published show their jobs and absences; the others show as not published yet.
 
 ## Requirements
 
@@ -24,7 +24,7 @@ The app reads its backend URLs from `VITE_*` variables (see [Environment variabl
 pnpm dev
 ```
 
-Opens on http://localhost:5173. With no variables set, schedules and absences come from the Job Management service at `http://localhost:8083`, and the catalogs come from the public gateway at `https://api-gateway-px44.onrender.com`. The gateway runs on a free tier and can take 30 to 60 seconds to wake up.
+Opens on http://localhost:5173. With no variables set, schedules, absences and published days come from the Job Management service at `http://localhost:8083`, and the catalogs come from the public gateway at `https://api-gateway-px44.onrender.com`. The gateway runs on a free tier and can take 30 to 60 seconds to wake up.
 
 ### Against production
 
@@ -35,7 +35,7 @@ VITE_JOB_MANAGEMENT_URL=https://<production Job Management URL>
 VITE_GATEWAY_URL=https://api-gateway-px44.onrender.com
 ```
 
-Note: the production schedules and absences endpoints are not public yet (they answer 401), so this setup only works once they are exposed and allow the app's origin through CORS.
+Note: the production schedules and absences endpoints are not public yet (they answer 401), so this setup only works once they are exposed and allow the app's origin through CORS. The same applies to `GET /api/v2/job-management/published-days`: it must be public and allow the deployed origin through CORS before a release. Without it the app shows the error state for every week, because it never shows a day it cannot confirm as published.
 
 ### Mock mode (no backend)
 
@@ -43,7 +43,7 @@ Note: the production schedules and absences endpoints are not public yet (they a
 pnpm dev:mock
 ```
 
-Serves deterministic sample data through [MSW](https://mswjs.io) (Mock Service Worker): three weeks of schedules and absences around today, plus fictitious job and employee catalogs. No request reaches any backend. `pnpm dev:mock` runs `vite --mode mock`, which loads the committed `.env.mock`. You can also set `VITE_USE_MOCKS=true` in an env file or in the shell (for example `VITE_USE_MOCKS=true pnpm dev` in bash).
+Serves deterministic sample data through [MSW](https://mswjs.io) (Mock Service Worker): three weeks of schedules, absences and published days around today, plus fictitious job and employee catalogs. Every day is published except next week's Thursday, Friday and Saturday, which have schedules and absences but show as not published yet. No request reaches any backend. `pnpm dev:mock` runs `vite --mode mock`, which loads the committed `.env.mock`. You can also set `VITE_USE_MOCKS=true` in an env file or in the shell (for example `VITE_USE_MOCKS=true pnpm dev` in bash).
 
 In mock mode the persisted catalogs use their own `localStorage` key (`sq.queryCache.mock`), so sample names never show up in a session against a real backend.
 
@@ -74,7 +74,7 @@ The build bakes in the `VITE_*` values present at build time. Deploy `dist/` as 
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `VITE_JOB_MANAGEMENT_URL` | `http://localhost:8083` | Base URL of the Job Management API (schedules and absences) |
+| `VITE_JOB_MANAGEMENT_URL` | `http://localhost:8083` | Base URL of the Job Management API (schedules, absences and published days) |
 | `VITE_GATEWAY_URL` | `https://api-gateway-px44.onrender.com` | Base URL of the API gateway (job and employee catalogs) |
 | `VITE_USE_MOCKS` | `false` | `true` serves the mock data through MSW instead of calling any backend |
 

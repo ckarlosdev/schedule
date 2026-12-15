@@ -1,6 +1,6 @@
 import { config } from '../config'
 import type { DateRange } from '../lib/dates'
-import type { AbsenceResponse, Employee, Job, ScheduleResponse } from './types'
+import type { AbsenceResponse, Employee, Job, PublishedDayResponse, ScheduleResponse } from './types'
 
 /** Thrown by `getJson` when the server answers with a non-2xx status. */
 export class ApiError extends Error {
@@ -47,6 +47,11 @@ export function absencesUrl(range: DateRange): string {
   return `${config.jobManagementUrl}${JOB_MANAGEMENT_PATH}/absences?${rangeQuery(range)}`
 }
 
+/** Pure: URL of the published days in an inclusive date range. */
+export function publishedDaysUrl(range: DateRange): string {
+  return `${config.jobManagementUrl}${JOB_MANAGEMENT_PATH}/published-days?${rangeQuery(range)}`
+}
+
 /** Pure: URL of the job catalog. */
 export function jobsUrl(): string {
   return `${config.gatewayUrl}/api/v1/job`
@@ -63,6 +68,10 @@ export function fetchSchedules(range: DateRange, signal?: AbortSignal): Promise<
 
 export function fetchAbsences(range: DateRange, signal?: AbortSignal): Promise<AbsenceResponse[]> {
   return getJson<AbsenceResponse[]>(absencesUrl(range), signal)
+}
+
+export function fetchPublishedDays(range: DateRange, signal?: AbortSignal): Promise<PublishedDayResponse[]> {
+  return getJson<PublishedDayResponse[]>(publishedDaysUrl(range), signal)
 }
 
 export function fetchJobs(signal?: AbortSignal): Promise<Job[]> {

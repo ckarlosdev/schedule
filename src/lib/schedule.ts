@@ -46,6 +46,11 @@ export interface AbsenceEntry {
 /** One calendar day of the displayed week. */
 export interface Day {
   date: IsoDate
+  /**
+   * Whether the office has published this date. An unpublished day always has empty `jobs` and
+   * `absences` (set by `buildWeek`, the single publication gate; design.md Decision 2).
+   */
+  isPublished: boolean
   /** Ordered by start time, then job number. */
   jobs: JobEntry[]
   /** Ordered by employee name. */

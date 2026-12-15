@@ -1,4 +1,11 @@
-import type { AbsenceResponse, Employee, EmployeeTitle, Job, ScheduleResponse } from '../api/types'
+import type {
+  AbsenceResponse,
+  Employee,
+  EmployeeTitle,
+  Job,
+  PublishedDayResponse,
+  ScheduleResponse,
+} from '../api/types'
 import { addDays, todayIso, weekStartOf, type IsoDate } from '../lib/dates'
 import { createRandom, type Random } from './random'
 
@@ -12,6 +19,11 @@ export interface Fixture {
   employees: Employee[]
   schedules: ScheduleResponse[]
   absences: AbsenceResponse[]
+  /**
+   * Every date of the three weeks except next week's Thursday, Friday and Saturday (the
+   * publication horizon, design.md Decision 4). Those days still have schedules and absences.
+   */
+  publishedDays: PublishedDayResponse[]
 }
 
 export interface FixtureOptions {
@@ -27,6 +39,12 @@ export const UNKNOWN_JOB_ID = 9999
 /** `employeesId` referenced by one crew but absent from the employee catalog. */
 export const UNKNOWN_EMPLOYEE_ID = 9998
 
+/** Days after the next week's Sunday that are left unpublished: Thursday, Friday and Saturday. */
+const UNPUBLISHED_NEXT_WEEK_OFFSETS = [11, 12, 13] as const
+
+/** The publisher recorded on every fixture published day. */
+const PUBLISHED_BY = 'office'
+
 /** Records that the spec scenarios rely on (see the scripted days below). */
 export const FIXTURE_REFS = {
   /** Maria Lopez: current week, job 2402 on Monday, 2415 on Tuesday, "Off" on Thursday, nothing else. */
@@ -39,6 +57,12 @@ export const FIXTURE_REFS = {
   smithResidenceJobsId: 107,
   /** Job 2418, the only job with an empty address. */
   emptyAddressJobsId: 118,
+  /**
+   * The unpublished dates relative to `today` (default: today in the local time zone): next week's
+   * Thursday, Friday and Saturday. Each one has schedules and at least one absence.
+   */
+  unpublishedDates: (today: IsoDate = todayIso()): IsoDate[] =>
+    UNPUBLISHED_NEXT_WEEK_OFFSETS.map((offset) => addDays(weekStartOf(today), offset)),
 } as const
 
 // ---------------------------------------------------------------------------------------------
@@ -264,10 +288,12 @@ const SCRIPT: Partial<Record<`${WeekOffset}:${WorkingWeekday}`, DayScript>> = {
     ],
   },
 
-  // Next week: a multi-day vacation
+  // Next week: a multi-day vacation (Wednesday is published; Thursday and Friday are not)
   '1:3': { absences: [{ employeesId: 207, absenceType: 'Vacation', absenceComment: 'Out of town' }] },
   '1:4': { absences: [{ employeesId: 207, absenceType: 'Vacation', absenceComment: 'Out of town' }] },
   '1:5': { absences: [{ employeesId: 207, absenceType: 'Vacation', absenceComment: 'Out of town' }] },
+  // Unpublished Saturday: a guaranteed absence, so the publication gate always has one to hide
+  '1:6': { absences: [{ employeesId: 213, absenceType: 'Sick', absenceComment: 'Called in at 6 AM' }] },
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -387,6 +413,22 @@ function assignCrews(rng: Random, planned: PlannedSchedule[], available: Employe
   })
 }
 
+/**
+ * Every date of the three fixture weeks (Sundays included) except the unpublished ones, each
+ * published at 18:00 the evening before. Uses no randomness, so the other records are unchanged.
+ */
+function planPublishedDays(today: IsoDate): PublishedDayResponse[] {
+  const unpublished = new Set(FIXTURE_REFS.unpublishedDates(today))
+  const firstDay = addDays(weekStartOf(today), -7)
+  return Array.from({ length: 21 }, (_, index) => addDays(firstDay, index))
+    .filter((date) => !unpublished.has(date))
+    .map((date) => ({
+      date,
+      publishedAt: `${addDays(date, -1)}T18:00:00`,
+      publishedBy: PUBLISHED_BY,
+    }))
+}
+
 export function createFixture(options: FixtureOptions = {}): Fixture {
   const today = options.today ?? todayIso()
   const rng = createRandom(options.seed ?? DEFAULT_FIXTURE_SEED)
@@ -449,6 +491,7 @@ export function createFixture(options: FixtureOptions = {}): Fixture {
     employees: EMPLOYEES.map((employee) => ({ ...employee })),
     schedules,
     absences,
+    publishedDays: planPublishedDays(today),
   }
 }
 

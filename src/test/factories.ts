@@ -1,4 +1,5 @@
-import type { AbsenceResponse, Employee, Job, ScheduleResponse } from '../api/types'
+import type { AbsenceResponse, Employee, Job, PublishedDayResponse, ScheduleResponse } from '../api/types'
+import { addDays } from '../lib/dates'
 
 /**
  * Builders for API response records with sensible defaults, so each test spells out only the
@@ -53,4 +54,12 @@ export function makeAbsence(
     absenceComment: '',
     ...overrides,
   }
+}
+
+/** A published day, published by the office at 18:00 the evening before (like the mock fixture). */
+export function makePublishedDay(
+  date: string,
+  overrides: Partial<Omit<PublishedDayResponse, 'date'>> = {},
+): PublishedDayResponse {
+  return { date, publishedAt: `${addDays(date, -1)}T18:00:00`, publishedBy: 'office', ...overrides }
 }

@@ -96,7 +96,7 @@ const dates = await import(process.env.SQ_DATES_URL)
 const { buildWeek } = await import(process.env.SQ_BUILD_WEEK_URL)
 const input = JSON.parse(process.env.SQ_INPUT)
 const jobsById = new Map(input.jobs.map((job) => [job.jobsId, job]))
-const days = buildWeek(input.schedules, input.absences, jobsById, new Map(), '2026-11-17')
+const days = buildWeek(input.schedules, input.absences, new Set(input.publishedDates), jobsById, new Map(), '2026-11-17')
 process.stdout.write(
   JSON.stringify({
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -118,6 +118,7 @@ process.stdout.write(
     },
     days: days.map((day) => ({
       date: day.date,
+      isPublished: day.isPublished,
       jobIds: day.jobs.map((job) => job.id),
       absenceIds: day.absences.map((absence) => absence.id),
     })),
@@ -146,7 +147,7 @@ interface ChildResult {
   header: string
   lateEveningToday: string
   dayLabels: typeof MONDAY_NOV_30_LABELS
-  days: { date: string; jobIds: number[]; absenceIds: number[] }[]
+  days: { date: string; isPublished: boolean; jobIds: number[]; absenceIds: number[] }[]
 }
 
 const job = makeJob({ jobsId: 157, number: '2559', name: 'Smith Residence' })
@@ -159,14 +160,17 @@ const schedules = [
 ]
 const absences = [makeAbsence({ id: 9, employeesId: 33, date: '2026-11-17' })]
 
+/** The whole week of Sun Nov 15 - Sat Nov 21, 2026 is published, spelled out (no date helpers). */
+const PUBLISHED_DATES = ['2026-11-15', '2026-11-16', '2026-11-17', '2026-11-18', '2026-11-19', '2026-11-20', '2026-11-21']
+
 const EXPECTED_DAYS = [
-  { date: '2026-11-15', jobIds: [2], absenceIds: [] },
-  { date: '2026-11-16', jobIds: [], absenceIds: [] },
-  { date: '2026-11-17', jobIds: [1], absenceIds: [9] },
-  { date: '2026-11-18', jobIds: [], absenceIds: [] },
-  { date: '2026-11-19', jobIds: [], absenceIds: [] },
-  { date: '2026-11-20', jobIds: [], absenceIds: [] },
-  { date: '2026-11-21', jobIds: [3], absenceIds: [] },
+  { date: '2026-11-15', isPublished: true, jobIds: [2], absenceIds: [] },
+  { date: '2026-11-16', isPublished: true, jobIds: [], absenceIds: [] },
+  { date: '2026-11-17', isPublished: true, jobIds: [1], absenceIds: [9] },
+  { date: '2026-11-18', isPublished: true, jobIds: [], absenceIds: [] },
+  { date: '2026-11-19', isPublished: true, jobIds: [], absenceIds: [] },
+  { date: '2026-11-20', isPublished: true, jobIds: [], absenceIds: [] },
+  { date: '2026-11-21', isPublished: true, jobIds: [3], absenceIds: [] },
 ]
 
 async function runInChildProcess(timeZone: string): Promise<ChildResult> {
@@ -182,7 +186,7 @@ async function runInChildProcess(timeZone: string): Promise<ChildResult> {
         TZ: timeZone,
         SQ_DATES_URL: pathToFileURL(resolve(PROJECT_ROOT, 'src/lib/dates.ts')).href,
         SQ_BUILD_WEEK_URL: pathToFileURL(resolve(PROJECT_ROOT, 'src/lib/buildWeek.ts')).href,
-        SQ_INPUT: JSON.stringify({ jobs: [job], schedules, absences }),
+        SQ_INPUT: JSON.stringify({ jobs: [job], schedules, absences, publishedDates: PUBLISHED_DATES }),
       },
       encoding: 'utf8',
       timeout: 60_000,
@@ -255,10 +259,11 @@ describe('Preserve calendar dates, in-process under negative UTC offsets', () =>
     expect(new Date(2026, 10, 17).getTimezoneOffset()).toBe(offsetMinutes)
     expect(new Date('2026-11-17').getDate()).toBe(16)
 
-    const days = buildWeek(schedules, absences, indexJobs([job]), indexEmployees([]), '2026-11-17')
+    const days = buildWeek(schedules, absences, new Set(PUBLISHED_DATES), indexJobs([job]), indexEmployees([]), '2026-11-17')
     expect(
       days.map((day) => ({
         date: day.date,
+        isPublished: day.isPublished,
         jobIds: day.jobs.map((entry) => entry.id),
         absenceIds: day.absences.map((absence) => absence.id),
       })),

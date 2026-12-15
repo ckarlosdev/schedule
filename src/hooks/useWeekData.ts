@@ -1,12 +1,15 @@
 import { useQueries, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo } from 'react'
-import { absencesQuery, employeesQuery, jobsQuery, schedulesQuery } from '../api/queries'
+import { absencesQuery, employeesQuery, jobsQuery, publishedDaysQuery, schedulesQuery } from '../api/queries'
 import { buildWeek, indexEmployees, indexJobs } from '../lib/buildWeek'
 import { addWeeks, weekRange, type IsoDate } from '../lib/dates'
 import type { Day } from '../lib/schedule'
 
 export interface WeekData {
-  /** The seven joined days, once schedules, absences and both catalogs have data. */
+  /**
+   * The seven joined days, once schedules, absences, published days and both catalogs have data.
+   * Unpublished days are empty (`isPublished: false`); see `buildWeek`.
+   */
   days: Day[] | undefined
   /** True while some data is still missing and no query has failed without data. */
   isLoading: boolean
@@ -15,22 +18,33 @@ export interface WeekData {
    * background refresh fails is not an error: its stored data keeps being used.
    */
   error: Error | null
-  /** Refetches the queries that are in error (the "Retry" action). */
+  /**
+   * Refetches the queries that are in error (the "Retry" action). A failed published-days request
+   * is an error like any other: the week is never shown without it (fail closed).
+   */
   refetch: () => void
 }
 
 /**
- * Loads and joins the data of the week (Sunday to Saturday) that contains `weekStart`.
+ * Loads and joins the data of the week (Sunday to Saturday) that contains `weekStart`: its
+ * schedules, absences and published days, plus both catalogs. Only published days carry data.
  * A week that is not cached yet reports `isLoading` (no placeholder data from another week).
- * Once the week's schedules and absences have loaded, the previous and next weeks are prefetched.
+ * Once the week's schedules, absences and published days have loaded, the same three queries of
+ * the previous and next weeks are prefetched.
  */
 export function useWeekData(weekStart: IsoDate): WeekData {
   const queryClient = useQueryClient()
   const range = weekRange(weekStart)
   const { from, to } = range
 
-  const [schedules, absences, jobs, employees] = useQueries({
-    queries: [schedulesQuery(range), absencesQuery(range), jobsQuery(), employeesQuery()],
+  const [schedules, absences, publishedDays, jobs, employees] = useQueries({
+    queries: [
+      schedulesQuery(range),
+      absencesQuery(range),
+      publishedDaysQuery(range),
+      jobsQuery(),
+      employeesQuery(),
+    ],
   })
 
   const jobsById = useMemo(() => (jobs.data ? indexJobs(jobs.data) : undefined), [jobs.data])
@@ -38,19 +52,23 @@ export function useWeekData(weekStart: IsoDate): WeekData {
     () => (employees.data ? indexEmployees(employees.data) : undefined),
     [employees.data],
   )
+  const publishedDates = useMemo(
+    () => (publishedDays.data ? new Set(publishedDays.data.map((day) => day.date)) : undefined),
+    [publishedDays.data],
+  )
 
   const days = useMemo(() => {
-    if (!schedules.data || !absences.data || !jobsById || !employeesById) {
+    if (!schedules.data || !absences.data || !publishedDates || !jobsById || !employeesById) {
       return undefined
     }
-    return buildWeek(schedules.data, absences.data, jobsById, employeesById, from)
-  }, [schedules.data, absences.data, jobsById, employeesById, from])
+    return buildWeek(schedules.data, absences.data, publishedDates, jobsById, employeesById, from)
+  }, [schedules.data, absences.data, publishedDates, jobsById, employeesById, from])
 
-  const results = [schedules, absences, jobs, employees]
+  const results = [schedules, absences, publishedDays, jobs, employees]
   const error = results.find((result) => result.error && result.data === undefined)?.error ?? null
   const isLoading = error === null && results.some((result) => result.data === undefined)
 
-  const currentWeekLoaded = schedules.isSuccess && absences.isSuccess
+  const currentWeekLoaded = schedules.isSuccess && absences.isSuccess && publishedDays.isSuccess
   useEffect(() => {
     if (!currentWeekLoaded) {
       return
@@ -59,17 +77,20 @@ export function useWeekData(weekStart: IsoDate): WeekData {
       const neighbour = weekRange(addWeeks(from, offset))
       void queryClient.prefetchQuery(schedulesQuery(neighbour))
       void queryClient.prefetchQuery(absencesQuery(neighbour))
+      void queryClient.prefetchQuery(publishedDaysQuery(neighbour))
     }
   }, [currentWeekLoaded, from, queryClient])
 
   const schedulesFailed = schedules.isError
   const absencesFailed = absences.isError
+  const publishedDaysFailed = publishedDays.isError
   const jobsFailed = jobs.isError
   const employeesFailed = employees.isError
   const refetch = useCallback(() => {
     const failedKeys = [
       schedulesFailed && schedulesQuery({ from, to }).queryKey,
       absencesFailed && absencesQuery({ from, to }).queryKey,
+      publishedDaysFailed && publishedDaysQuery({ from, to }).queryKey,
       jobsFailed && jobsQuery().queryKey,
       employeesFailed && employeesQuery().queryKey,
     ]
@@ -78,7 +99,16 @@ export function useWeekData(weekStart: IsoDate): WeekData {
         void queryClient.refetchQueries({ queryKey, exact: true })
       }
     }
-  }, [queryClient, from, to, schedulesFailed, absencesFailed, jobsFailed, employeesFailed])
+  }, [
+    queryClient,
+    from,
+    to,
+    schedulesFailed,
+    absencesFailed,
+    publishedDaysFailed,
+    jobsFailed,
+    employeesFailed,
+  ])
 
   return { days, isLoading, error, refetch }
 }

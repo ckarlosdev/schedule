@@ -1,18 +1,24 @@
 import type { Day, Identity, Mode, SearchFilter } from './schedule'
 
-/** Pure: keeps the jobs whose crew includes the employee, and only that employee's absences. */
+/**
+ * Pure: keeps the jobs whose crew includes the employee, and only that employee's absences.
+ * The day is copied with a spread, so `isPublished` and any other day field survive.
+ */
 export function filterByEmployee(days: readonly Day[], employeeId: number): Day[] {
   return days.map((day) => ({
-    date: day.date,
+    ...day,
     jobs: day.jobs.filter((job) => job.crew.some((member) => member.id === employeeId)),
     absences: day.absences.filter((absence) => absence.employeeId === employeeId),
   }))
 }
 
-/** Pure: keeps only the entries of one job (by `jobsId`) and hides every absence. */
+/**
+ * Pure: keeps only the entries of one job (by `jobsId`) and hides every absence.
+ * The day is copied with a spread, so `isPublished` and any other day field survive.
+ */
 export function filterByJob(days: readonly Day[], jobsId: number): Day[] {
   return days.map((day) => ({
-    date: day.date,
+    ...day,
     jobs: day.jobs.filter((job) => job.jobsId === jobsId),
     absences: [],
   }))

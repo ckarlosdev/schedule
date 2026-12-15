@@ -216,6 +216,73 @@ describe.each(ANCHORS)('Mock fixture with today = %s', (_label, today) => {
   })
 })
 
+describe.each(ANCHORS)('Mock fixture publication horizon with today = %s', (_label, today) => {
+  const fixture = createFixture({ today, seed: SEED })
+  const currentWeek = weekStartOf(today)
+  const nextWeek = addWeeks(currentWeek, 1)
+  const unpublished = FIXTURE_REFS.unpublishedDates(today)
+  const publishedDates = fixture.publishedDays.map((day) => day.date)
+  /** Sunday of the previous week to Saturday of the next week. */
+  const fixtureDates = [
+    ...weekDays(addWeeks(currentWeek, -1)),
+    ...weekDays(currentWeek),
+    ...weekDays(nextWeek),
+  ]
+
+  it("FIXTURE_REFS.unpublishedDates are next week's Thursday, Friday and Saturday", () => {
+    const [, , , , thursday, friday, saturday] = weekDays(nextWeek)
+
+    expect(unpublished).toEqual([thursday, friday, saturday])
+  })
+
+  it('Unpublished days in mock mode: the unpublished dates are exactly the fixture dates missing from publishedDays', () => {
+    expect(fixtureDates.filter((date) => !publishedDates.includes(date))).toEqual(unpublished)
+  })
+
+  it('publishes every other date of the three weeks, Sundays included, once each and in order', () => {
+    expect(publishedDates).toEqual(fixtureDates.filter((date) => !unpublished.includes(date)))
+    expect(new Set(publishedDates).size).toBe(publishedDates.length)
+    for (const date of publishedDates) {
+      expect(date).toMatch(ISO_DATE)
+    }
+  })
+
+  it('Unpublished days in mock mode: each unpublished date still has schedules and at least one absence', () => {
+    for (const date of unpublished) {
+      expect(schedulesOn(fixture, date).length, `schedules on ${date}`).toBeGreaterThan(0)
+      expect(absencesOn(fixture, date).length, `absences on ${date}`).toBeGreaterThan(0)
+    }
+  })
+
+  it('every schedule and absence outside the unpublished dates is on a published date', () => {
+    const published = new Set(publishedDates)
+    const recordDates = [...fixture.schedules, ...fixture.absences].map((record) => record.date)
+
+    expect(recordDates.filter((date) => !published.has(date) && !unpublished.includes(date))).toEqual([])
+  })
+
+  it('keeps the scripted scenarios published: Maria\'s current-week Monday, Tuesday and Thursday, and next week\'s Monday', () => {
+    const [, monday, tuesday, , thursday] = weekDays(currentWeek)
+
+    expect(publishedDates).toEqual(expect.arrayContaining([monday, tuesday, thursday, addDays(nextWeek, 1)]))
+    expect(publishedDates).toEqual(expect.arrayContaining(weekDays(currentWeek)))
+  })
+
+  it('records each day as published by "office" at 18:00 the evening before', () => {
+    for (const day of fixture.publishedDays) {
+      expect(day).toEqual({ date: day.date, publishedAt: `${addDays(day.date, -1)}T18:00:00`, publishedBy: 'office' })
+    }
+  })
+
+  it("has a scripted Sick absence for employee 213 on next week's unpublished Saturday", () => {
+    const saturday = unpublished[2] as string
+
+    expect(absencesOn(fixture, saturday)).toEqual(
+      expect.arrayContaining([expect.objectContaining({ employeesId: 213, absenceType: 'Sick' })]),
+    )
+  })
+})
+
 describe('Mock fixture determinism', () => {
   afterEach(() => {
     vi.useRealTimers()
@@ -240,6 +307,20 @@ describe('Mock fixture determinism', () => {
 
     expect(nextWeek.schedules.map((s) => s.date)).toEqual(base.schedules.map((s) => addDays(s.date, 7)))
     expect(nextWeek.absences.map((a) => a.date)).toEqual(base.absences.map((a) => addDays(a.date, 7)))
+    expect(nextWeek.publishedDays.map((d) => d.date)).toEqual(base.publishedDays.map((d) => addDays(d.date, 7)))
+  })
+
+  it('does not depend on the seed for the publication horizon', () => {
+    expect(createFixture({ today: '2026-12-03', seed: 1 }).publishedDays).toEqual(
+      createFixture({ today: '2026-12-03', seed: 2 }).publishedDays,
+    )
+  })
+
+  it('FIXTURE_REFS.unpublishedDates defaults to the local today (late evening stays on the same day)', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 3, 23, 30))
+
+    expect(FIXTURE_REFS.unpublishedDates()).toEqual(['2026-12-10', '2026-12-11', '2026-12-12'])
   })
 
   it("defaults today to the local calendar date (late evening stays on the same day)", () => {

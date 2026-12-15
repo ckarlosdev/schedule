@@ -10,16 +10,20 @@ import {
   fetchAbsences,
   fetchEmployees,
   fetchJobs,
+  fetchPublishedDays,
   fetchSchedules,
   getJson,
   jobsUrl,
+  publishedDaysUrl,
   schedulesUrl,
 } from './client'
+import type { PublishedDayResponse } from './types'
 
 const WEEK_OF_NOV_29 = { from: '2026-11-29', to: '2026-12-05' }
 
 const SCHEDULES_ENDPOINT = `${config.jobManagementUrl}/api/v2/job-management/schedules`
 const ABSENCES_ENDPOINT = `${config.jobManagementUrl}/api/v2/job-management/absences`
+const PUBLISHED_DAYS_ENDPOINT = `${config.jobManagementUrl}/api/v2/job-management/published-days`
 const JOBS_ENDPOINT = `${config.gatewayUrl}/api/v1/job`
 const EMPLOYEES_ENDPOINT = `${config.gatewayUrl}/api/v1/employee`
 
@@ -58,6 +62,24 @@ describe('URL building', () => {
       )
     })
 
+    it('Viewing the week of Nov 29, 2026: the published-days URL carries from=2026-11-29 and to=2026-12-05', () => {
+      const url = new URL(publishedDaysUrl(WEEK_OF_NOV_29))
+
+      expect(`${url.origin}${url.pathname}`).toBe(PUBLISHED_DAYS_ENDPOINT)
+      expect(url.searchParams.get('from')).toBe('2026-11-29')
+      expect(url.searchParams.get('to')).toBe('2026-12-05')
+      expect([...url.searchParams.keys()]).toEqual(['from', 'to'])
+    })
+
+    it('builds the exact published-days URL on the Job Management base URL', () => {
+      expect(publishedDaysUrl(WEEK_OF_NOV_29)).toBe(
+        `${config.jobManagementUrl}/api/v2/job-management/published-days?from=2026-11-29&to=2026-12-05`,
+      )
+      expect(publishedDaysUrl({ from: '2026-12-27', to: '2027-01-02' })).toMatch(
+        /\/published-days\?from=2026-12-27&to=2027-01-02$/,
+      )
+    })
+
     it('sends the dates as given, as plain YYYY-MM-DD strings', () => {
       expect(schedulesUrl({ from: '2026-12-27', to: '2027-01-02' })).toMatch(/\?from=2026-12-27&to=2027-01-02$/)
     })
@@ -79,7 +101,7 @@ describe('URL building', () => {
       vi.resetModules()
     })
 
-    it('Switching from local to production backend: schedules and absences are requested from the production service', async () => {
+    it('Switching from local to production backend: schedules, absences and published days are requested from the production service', async () => {
       vi.stubEnv('VITE_JOB_MANAGEMENT_URL', 'https://jm.example.com/')
       vi.stubEnv('VITE_GATEWAY_URL', 'https://gateway.example.com')
       vi.resetModules()
@@ -91,6 +113,9 @@ describe('URL building', () => {
       )
       expect(client.absencesUrl(WEEK_OF_NOV_29)).toBe(
         'https://jm.example.com/api/v2/job-management/absences?from=2026-11-29&to=2026-12-05',
+      )
+      expect(client.publishedDaysUrl(WEEK_OF_NOV_29)).toBe(
+        'https://jm.example.com/api/v2/job-management/published-days?from=2026-11-29&to=2026-12-05',
       )
       expect(client.jobsUrl()).toBe('https://gateway.example.com/api/v1/job')
       expect(client.employeesUrl()).toBe('https://gateway.example.com/api/v1/employee')
@@ -150,6 +175,38 @@ describe('fetch functions', () => {
 
     expect(method).toBe('GET')
     expect(requestedUrl).toBe(absencesUrl(WEEK_OF_NOV_29))
+  })
+
+  it('fetchPublishedDays sends a GET with from/to and returns the parsed published days', async () => {
+    const publishedDays: PublishedDayResponse[] = [
+      { date: '2026-11-30', publishedAt: '2026-11-29T18:00:00', publishedBy: 'office' },
+      { date: '2026-12-01', publishedAt: '2026-11-30T18:00:00', publishedBy: 'office' },
+    ]
+    const requests: Request[] = []
+    server.use(
+      http.all(PUBLISHED_DAYS_ENDPOINT, ({ request }) => {
+        requests.push(request.clone())
+        return HttpResponse.json(publishedDays)
+      }),
+    )
+
+    await expect(fetchPublishedDays(WEEK_OF_NOV_29)).resolves.toEqual(publishedDays)
+
+    expect(requests).toHaveLength(1)
+    const [request] = requests
+    expect(request!.method).toBe('GET')
+    expect(request!.headers.get('accept')).toBe('application/json')
+    expect(request!.url).toBe(publishedDaysUrl(WEEK_OF_NOV_29))
+  })
+
+  it('Published days unavailable: fetchPublishedDays rejects with ApiError on a 500 (it is not turned into "nothing published")', async () => {
+    server.use(http.get(PUBLISHED_DAYS_ENDPOINT, () => new HttpResponse(null, { status: 500 })))
+
+    await expect(fetchPublishedDays(WEEK_OF_NOV_29)).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 500,
+      url: publishedDaysUrl(WEEK_OF_NOV_29),
+    })
   })
 
   it('Catalogs loaded on startup: fetchJobs requests the job catalog from the gateway', async () => {

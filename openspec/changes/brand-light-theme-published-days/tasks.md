@@ -43,32 +43,32 @@ Development tasks are verified by `pnpm typecheck`, `pnpm lint`, `pnpm build` an
 
 ## 2. Published days: data layer and mock data
 
-- [ ] 2.1 Add the following to `src/api` (design.md Decision 1):
+- [x] 2.1 Add the following to `src/api` (design.md Decision 1):
   - the `PublishedDayResponse` type;
   - `publishedDaysUrl(range)`;
   - `fetchPublishedDays(range, signal)`;
   - `publishedDaysQuery(range)` keyed `['publishedDays', from, to]`, with 60 s `staleTime` and not persisted.
 
   Verify that `pnpm typecheck` passes and that calling `fetchPublishedDays` from the dev-server console against `localhost:8083` returns the published dates.
-- [ ] 2.2 Add `isPublished` to `Day` and the published-dates set argument to `buildWeek`. Unpublished days get empty `jobs` and `absences` (design.md Decision 2). Make `filterByJob` and `filterByEmployee` keep `isPublished` by spreading the day. Verify that `pnpm typecheck` passes.
-- [ ] 2.3 Wire the query into `useWeekData`:
+- [x] 2.2 Add `isPublished` to `Day` and the published-dates set argument to `buildWeek`. Unpublished days get empty `jobs` and `absences` (design.md Decision 2). Make `filterByJob` and `filterByEmployee` keep `isPublished` by spreading the day. Verify that `pnpm typecheck` passes.
+- [x] 2.3 Wire the query into `useWeekData`:
   - include it in `useQueries`, `days`, `isLoading`, `error` and `refetch`;
   - prefetch the previous and next weeks' published days alongside schedules and absences.
 
   Verify in `pnpm dev` against `localhost:8083` (where only 2026-12-14 and 2026-12-15 are published) that the week of Dec 13–19 requests `published-days?from=2026-12-13&to=2026-12-19`, and that only Monday 14 and Tuesday 15 can show jobs.
-- [ ] 2.4 Extend the fixture and the MSW handlers (design.md Decision 4):
+- [x] 2.4 Extend the fixture and the MSW handlers (design.md Decision 4):
   - `publishedDays` for every fixture date except next week's Thursday, Friday and Saturday;
   - those dates exposed in `FIXTURE_REFS`;
   - a `published-days` handler through `ranged()` (inclusive `from`/`to`, 400 without them).
 
   Verify that with the backend stopped and `pnpm dev:mock`, a console `fetch` of next week's published days omits Thursday to Saturday and that a request without `from`/`to` returns 400.
-- [ ] 2.5 Update `README.md`:
+- [x] 2.5 Update `README.md`:
   - add `published-days` to the endpoints the app reads;
   - note that mock mode leaves next week's Thursday to Saturday unpublished;
   - add the gateway exposure of `published-days` to the release prerequisites.
 
   Verify by reading the rendered README.
-- [ ] 2.6 **Tester:** Unit tests:
+- [x] 2.6 **Tester:** Unit tests:
   - the `publishedDaysUrl` building;
   - `buildWeek`: an unpublished day has `isPublished: false` and no jobs or absences even when records exist, a published day is unchanged, and nothing published gives seven empty unpublished days;
   - `filterByJob`, `filterByEmployee` and `selectDays` keep `isPublished`;

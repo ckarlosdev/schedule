@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { makeAbsence, makeEmployee, makeJob, makeSchedule } from '../test/factories'
 import { buildWeek, indexEmployees, indexJobs } from './buildWeek'
+import { weekDays } from './dates'
 import { filterByEmployee, filterByJob, selectDays } from './filters'
 import type { Day } from './schedule'
 
@@ -59,7 +60,7 @@ const absences = [
 ]
 
 function buildDays(): Day[] {
-  return buildWeek(schedules, absences, jobsById, employeesById, SUNDAY)
+  return buildWeek(schedules, absences, new Set(weekDays(SUNDAY)), jobsById, employeesById, SUNDAY)
 }
 
 function dayOf(days: readonly Day[], date: string): Day {
@@ -101,7 +102,7 @@ describe('filterByEmployee', () => {
   it('Unscheduled day: Friday has neither jobs nor absences for the employee (the UI shows "Not scheduled")', () => {
     const friday = dayOf(filterByEmployee(buildDays(), ME), FRIDAY)
 
-    expect(friday).toEqual({ date: FRIDAY, jobs: [], absences: [] })
+    expect(friday).toEqual({ date: FRIDAY, isPublished: true, jobs: [], absences: [] })
   })
 
   it('Employee filter applied: each day shows only jobs whose crew includes the employee and that employee\'s absences', () => {
@@ -164,6 +165,7 @@ describe('filterByJob', () => {
     const nextWeek = buildWeek(
       [makeSchedule({ jobSchedulesId: 50, jobsId: JOB_2410, date: '2026-12-07' })],
       [makeAbsence({ id: 50, employeesId: ME, date: '2026-12-08' })],
+      new Set(weekDays('2026-12-06')),
       jobsById,
       employeesById,
       '2026-12-06',
@@ -201,7 +203,7 @@ describe('selectDays', () => {
     expect(jobNumbers(days, MONDAY)).toEqual(['2402'])
     expect(jobNumbers(days, TUESDAY)).toEqual(['2415'])
     expect(dayOf(days, THURSDAY).absences.map((absence) => absence.type)).toEqual(['Off'])
-    expect(dayOf(days, FRIDAY)).toEqual({ date: FRIDAY, jobs: [], absences: [] })
+    expect(dayOf(days, FRIDAY)).toEqual({ date: FRIDAY, isPublished: true, jobs: [], absences: [] })
   })
 
   it('"mine" without a chosen employee (picker skipped) shows the full week', () => {
@@ -285,5 +287,94 @@ describe('selectDays', () => {
     for (const option of options) {
       expect(selectDays(buildDays(), option)).toHaveLength(7)
     }
+  })
+})
+
+describe('Unpublished days in modes and filters (filters keep isPublished)', () => {
+  /**
+   * The same week, but only Sunday to Wednesday is published: ME's Thursday "Off" absence, and
+   * job 2410 and THIRD's absence on Friday, are dropped by buildWeek (the single publication gate).
+   */
+  const PUBLISHED_DATES = new Set([SUNDAY, MONDAY, TUESDAY, WEDNESDAY])
+
+  function partiallyPublished(): Day[] {
+    return buildWeek(schedules, absences, PUBLISHED_DATES, jobsById, employeesById, SUNDAY)
+  }
+
+  const EXPECTED_FLAGS = [true, true, true, true, false, false, false]
+
+  function flags(days: readonly Day[]) {
+    return days.map((day) => day.isPublished)
+  }
+
+  it('filterByEmployee keeps each day\'s isPublished', () => {
+    expect(flags(partiallyPublished())).toEqual(EXPECTED_FLAGS)
+
+    expect(flags(filterByEmployee(partiallyPublished(), ME))).toEqual(EXPECTED_FLAGS)
+    expect(flags(filterByEmployee(partiallyPublished(), 9999))).toEqual(EXPECTED_FLAGS)
+  })
+
+  it('filterByJob keeps each day\'s isPublished', () => {
+    expect(flags(filterByJob(partiallyPublished(), JOB_2410))).toEqual(EXPECTED_FLAGS)
+    expect(flags(filterByJob(partiallyPublished(), 12345))).toEqual(EXPECTED_FLAGS)
+  })
+
+  it.each([
+    ['Everyone', { mode: 'everyone' as const, identity: { employeeId: ME }, searchFilter: null }],
+    ['My week', { mode: 'mine' as const, identity: { employeeId: ME }, searchFilter: null }],
+    ['My week after skipping the picker', { mode: 'mine' as const, identity: { skipped: true as const }, searchFilter: null }],
+    ['a job filter', { mode: 'mine' as const, identity: { employeeId: ME }, searchFilter: { type: 'job' as const, id: JOB_2410 } }],
+    ['an employee filter', { mode: 'everyone' as const, identity: null, searchFilter: { type: 'employee' as const, id: THIRD } }],
+  ])('selectDays keeps each day\'s isPublished in %s', (_label, options) => {
+    const days = selectDays(partiallyPublished(), options)
+
+    expect(days).toHaveLength(7)
+    expect(flags(days)).toEqual(EXPECTED_FLAGS)
+  })
+
+  it('a fully published week stays fully published through every filter', () => {
+    const days = buildDays()
+
+    expect(filterByEmployee(days, ME).every((day) => day.isPublished)).toBe(true)
+    expect(filterByJob(days, JOB_2402).every((day) => day.isPublished)).toBe(true)
+    expect(selectDays(days, { mode: 'mine', identity: { employeeId: ME }, searchFilter: null }).every((day) => day.isPublished)).toBe(true)
+  })
+
+  it('My week with an absence on an unpublished day: Thursday is unpublished and shows no absence', () => {
+    // In a fully published week ME has an "Off" absence on Thursday (see filterByEmployee above).
+    const days = selectDays(partiallyPublished(), { mode: 'mine', identity: { employeeId: ME }, searchFilter: null })
+
+    expect(jobNumbers(days, MONDAY)).toEqual(['2402'])
+    expect(jobNumbers(days, TUESDAY)).toEqual(['2415'])
+    expect(dayOf(days, THURSDAY)).toEqual({ date: THURSDAY, isPublished: false, jobs: [], absences: [] })
+  })
+
+  it('Job filter across a partially published week: Monday (published) shows the entry; Friday (not published) shows none', () => {
+    // Job 2410 runs on Monday and Friday.
+    const days = selectDays(partiallyPublished(), {
+      mode: 'everyone',
+      identity: null,
+      searchFilter: { type: 'job', id: JOB_2410 },
+    })
+
+    expect(dayOf(days, MONDAY)).toMatchObject({ isPublished: true })
+    expect(jobNumbers(days, MONDAY)).toEqual(['2410'])
+    expect(dayOf(days, FRIDAY)).toEqual({ date: FRIDAY, isPublished: false, jobs: [], absences: [] })
+  })
+
+  it('Employee filter: the employee\'s absence on an unpublished Friday is not shown; published days keep their jobs', () => {
+    // THIRD: jobs on Monday to Wednesday (published) and a Vacation absence on Friday (unpublished).
+    const days = filterByEmployee(partiallyPublished(), THIRD)
+
+    expect(summary(days)).toEqual([
+      [SUNDAY, [], []],
+      [MONDAY, ['2410'], []],
+      [TUESDAY, ['2415'], []],
+      [WEDNESDAY, ['2420'], []],
+      [THURSDAY, [], []],
+      [FRIDAY, [], []],
+      ['2026-12-05', [], []],
+    ])
+    expect(dayOf(days, FRIDAY).isPublished).toBe(false)
   })
 })
