@@ -82,6 +82,4 @@ Trailing slashes in the URLs are ignored. Vite loads `.env`, `.env.local`, `.env
 
 ## Project docs
 
-- `openspec/specs/`: the required behavior, one spec per capability (`my-schedule`, `schedule-browsing`, `schedule-data`, `schedule-search`).
-- `openspec/changes/archive/2026-12-10-add-schedule-viewer/`: the archived change, with the proposal, the design decisions and the task breakdown.
 - `prototype/index.html`: the approved wireframe and visual reference (dark theme, layouts per breakpoint).
