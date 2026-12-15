@@ -29,8 +29,8 @@ export function createQueryClient(): QueryClient {
 }
 
 /**
- * Persists only successful catalog queries. Schedules and absences stay in memory
- * (design.md Decision 3).
+ * Persists only successful catalog queries. Schedules, absences and published days stay in
+ * memory (design.md Decision 3).
  */
 export function shouldDehydrateQuery(query: Query): boolean {
   return defaultShouldDehydrateQuery(query) && query.queryKey[0] === CATALOG_KEY_PREFIX

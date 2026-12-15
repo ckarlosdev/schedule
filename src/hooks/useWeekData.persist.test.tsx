@@ -139,7 +139,7 @@ function mondayView(days: ReturnType<typeof useWeekData>['days']) {
 }
 
 describe('Persist catalogs on the device', () => {
-  it('Catalogs persisted: after a first visit, "sq.queryCache" holds the job and employee catalogs and no schedules or absences', async () => {
+  it('Catalogs persisted: after a first visit, "sq.queryCache" holds the job and employee catalogs and no schedules, absences or published days', async () => {
     server.use(...weekDataHandlers(freshDataset(), requests))
 
     const { result } = renderWithQueryProvider('2026-11-29')
@@ -154,6 +154,8 @@ describe('Persist catalogs on the device', () => {
 
     const stored = readStoredCache()
     expect(stored?.clientState.queries.map((query) => query.queryKey[0])).toEqual(['catalog', 'catalog'])
+    // Published days are loaded (memory only) but never written to the device.
+    expect(result.current.client.getQueryData(queryKeys.publishedDays({ from: '2026-11-29', to: '2026-12-05' }))).toBeDefined()
   })
 
   it('Second visit with a slow gateway: jobs and employees are displayed from the stored catalogs without waiting for the gateway, and update when the fresh catalogs arrive', async () => {

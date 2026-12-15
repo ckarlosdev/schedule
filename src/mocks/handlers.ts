@@ -45,7 +45,7 @@ function badRangeResponse() {
 }
 
 /**
- * Read-only MSW handlers for the four endpoints the app calls, served from a fixture.
+ * Read-only MSW handlers for the five endpoints the app calls, served from a fixture.
  * Ranged endpoints filter `from <= date <= to` (inclusive) and answer 400 without a valid range,
  * like the real Job Management service.
  */
@@ -74,6 +74,7 @@ export function createHandlers(options: HandlersOptions = {}): HttpHandler[] {
   return [
     ranged('schedules', () => data.schedules),
     ranged('absences', () => data.absences),
+    ranged('published-days', () => data.publishedDays),
     http.get(`${gatewayUrl}/api/v1/job`, async () => {
       await wait()
       return HttpResponse.json(data.jobs)

@@ -55,14 +55,44 @@ describe('AppHeader', () => {
     renderHeader()
     const banner = screen.getByRole('banner')
     expect(banner.tagName).toBe('HEADER')
-    expect(within(banner).getByText('Schedule')).toBeInTheDocument()
+    expect(within(banner).getByRole('img', { name: 'HM Brandt Demolition' })).toBeInTheDocument()
   })
 
-  it('the "Schedule" brand is the level-one heading', () => {
-    renderHeader()
-    const heading = within(screen.getByRole('banner')).getByRole('heading', { level: 1 })
-    expect(heading).toHaveAccessibleName('Schedule')
-    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+  describe('Company logo in the header (app-branding)', () => {
+    it('Header on a phone: renders the logo image with alt "HM Brandt Demolition" and its intrinsic size', () => {
+      renderHeader()
+      const logo = within(screen.getByRole('banner')).getByRole('img', { name: 'HM Brandt Demolition' })
+      expect(logo.tagName).toBe('IMG')
+      expect(logo).toHaveAttribute('alt', 'HM Brandt Demolition')
+      expect(logo.getAttribute('src')).toMatch(/hmbLogo.*\.png/)
+      // The intrinsic size reserves the logo's space while it loads (design.md Decision 7).
+      expect(logo).toHaveAttribute('width', '767')
+      expect(logo).toHaveAttribute('height', '251')
+    })
+
+    it('Heading read by a screen reader: the level-one heading is "HM Brandt Demolition Schedule"', () => {
+      renderHeader()
+      const heading = within(screen.getByRole('banner')).getByRole('heading', { level: 1 })
+      expect(heading).toHaveAccessibleName('HM Brandt Demolition Schedule')
+      expect(heading).toContainElement(screen.getByRole('img', { name: 'HM Brandt Demolition' }))
+      expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
+    })
+
+    it('the heading has no visible "Schedule" text: the word is only for screen readers', () => {
+      renderHeader()
+      const heading = screen.getByRole('heading', { level: 1 })
+      // The only text node in the heading is the visually hidden " Schedule" (sr-only is the behavior).
+      const hidden = within(heading).getByText('Schedule')
+      expect(hidden).toHaveClass('sr-only')
+      expect(heading.textContent?.trim()).toBe('Schedule')
+    })
+
+    it('the old gradient brand mark is gone: the heading holds only the logo and the hidden text', () => {
+      renderHeader()
+      const heading = screen.getByRole('heading', { level: 1 })
+      expect(Array.from(heading.children).map((child) => child.tagName)).toEqual(['IMG', 'SPAN'])
+      expect(heading.querySelector('[aria-hidden="true"]')).toBeNull()
+    })
   })
 
   it('shows the range label in the week navigation', () => {

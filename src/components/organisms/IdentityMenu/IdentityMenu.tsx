@@ -93,7 +93,7 @@ export function IdentityMenu({ employeeName, onChange, onClear, className }: Ide
         hidden={!open}
         className={cx(
           'absolute top-[calc(100%+6px)] right-0 z-30 flex min-w-40 flex-col gap-0.5 p-1.5',
-          'rounded-xl border border-border bg-surface-2 shadow-[0_12px_32px_rgba(0,0,0,0.5)]',
+          'rounded-xl border border-border bg-surface-2 shadow-[0_12px_32px_var(--color-shadow)]',
         )}
       >
         <Button variant="ghost" className="justify-start! border-transparent!" onClick={() => run(onChange)}>

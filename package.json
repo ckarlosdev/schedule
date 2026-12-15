@@ -2,7 +2,6 @@
   "name": "schedule-quickview",
   "private": true,
   "version": "0.0.0",
-  "homepage": "https://tu-nombre-de-usuario.github.io/schedule",
   "type": "module",
   "packageManager": "pnpm@12.29.0",
   "engines": {
@@ -12,13 +11,14 @@
     "dev": "vite",
     "dev:mock": "vite --mode mock",
     "build": "tsc -b && vite build",
+    "build:pages": "tsc -b && vite build --base=/schedule/ && node -e \"require('fs').copyFileSync('dist/index.html','dist/404.html')\"",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test",
-    "predeploy": "pnpm run build",
+    "predeploy": "pnpm run build:pages",
     "deploy": "gh-pages -d dist"
   },
   "dependencies": {

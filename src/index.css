@@ -1,35 +1,45 @@
 @import "tailwindcss";
 
 /*
- * Dark theme tokens, taken from the approved wireframe (prototype/index.html :root).
+ * Light theme tokens (change brand-light-theme-published-days, design.md Decision 5). The prototype
+ * (prototype/index.html) stays the reference for layout and spacing only, not for colors.
  * Each --color-* variable generates bg-*, text-*, border-* ... utilities
  * (e.g. bg-surface-2, text-muted, border-border, bg-me-highlight-soft).
+ *
+ * Every text token reaches at least 4.5:1 (WCAG 1.4.3) on bg, surface and surface-2. If a real pair
+ * falls short, the token itself is darkened here, never overridden in a component.
  */
 @theme {
-  --color-bg: #0b0e14;
-  --color-surface: #121722;
-  --color-surface-2: #182030;
-  --color-surface-3: #212b42;
-  --color-border: #263049;
-  --color-text: #e7ebf3;
-  --color-muted: #8a94ab;
-  /*
-   * Prototype value #5d6680, lightened to #7e88a0 (group 11 accessibility pass): faint text sits on
-   * bg, surface and surface-2, where #5d6680 reached only 2.9-3.4:1 and #7e88a0 reaches 4.6-5.4:1
-   * (WCAG 1.4.3 needs 4.5:1).
-   */
-  --color-faint: #7e88a0;
+  --color-bg: #f5f6f8;
+  --color-surface: #ffffff;
+  --color-surface-2: #f0f2f5;
+  --color-surface-3: #e5e8ee;
+  --color-border: #dde1e8;
+  --color-text: #151922;
+  --color-muted: #535b6b;
+  /* Secondary text on bg, surface and surface-2: at least 4.5:1 on all three. */
+  --color-faint: #5f6777;
 
-  --color-accent: #7aa2ff;
-  --color-accent-soft: rgba(122, 162, 255, 0.14);
-  --color-today: #4fd1c5;
-  --color-today-soft: rgba(79, 209, 197, 0.14);
-  --color-me-highlight: #f6c453;
-  --color-me-highlight-soft: rgba(246, 196, 83, 0.15);
-  --color-absence: #ff7a90;
-  --color-absence-soft: rgba(255, 122, 144, 0.13);
-  --color-supervisor: #b794f6;
-  --color-supervisor-soft: rgba(183, 148, 246, 0.16);
+  /*
+   * Brand red from the HM Brandt logo (#ED2024), darkened for text and focus rings: the logo's red
+   * reaches only 4.3:1 on white, #c8161d reaches 5.9:1. The soft tint keeps the logo's hue.
+   */
+  --color-accent: #c8161d;
+  --color-accent-soft: rgba(237, 32, 36, 0.10);
+  --color-today: #096b63;
+  --color-today-soft: rgba(13, 148, 136, 0.12);
+  --color-me-highlight: #8a5300;
+  --color-me-highlight-soft: rgba(242, 174, 26, 0.18);
+  /* Orange, clearly distinct from the accent red so absences are not read as accents. */
+  --color-absence: #b13c0b;
+  --color-absence-soft: rgba(234, 88, 12, 0.12);
+  --color-supervisor: #7034d6;
+  --color-supervisor-soft: rgba(124, 58, 237, 0.12);
+
+  /* Overlays behind dialogs and sheets (the side panel uses bg-scrim/50). */
+  --color-scrim: rgba(16, 24, 40, 0.45);
+  /* Elevation shadows (popups, dialogs, sheets, the active segment). */
+  --color-shadow: rgba(16, 24, 40, 0.14);
 
   /* rounded-card: the prototype's --radius */
   --radius-card: 14px;
@@ -70,7 +80,7 @@
 
 @layer base {
   html {
-    color-scheme: dark;
+    color-scheme: light;
   }
 
   body {

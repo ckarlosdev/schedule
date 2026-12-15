@@ -1,15 +1,16 @@
 import { http, HttpResponse, type HttpResponseResolver } from 'msw'
-import type { AbsenceResponse, Employee, Job, ScheduleResponse } from '../api/types'
-import { absencesUrl, employeesUrl, jobsUrl, schedulesUrl } from '../api/client'
-import { makeAbsence, makeEmployee, makeJob, makeSchedule } from './factories'
+import type { AbsenceResponse, Employee, Job, PublishedDayResponse, ScheduleResponse } from '../api/types'
+import { absencesUrl, employeesUrl, jobsUrl, publishedDaysUrl, schedulesUrl } from '../api/client'
+import { addDays, type IsoDate } from '../lib/dates'
+import { makeAbsence, makeEmployee, makeJob, makePublishedDay, makeSchedule } from './factories'
 
 /**
- * Inline MSW handlers for the four endpoints, used by the `useWeekData` tests until group 3 adds
- * the shared mock handlers. Every request is recorded, and the range endpoints honor `from`/`to`
- * inclusively (400 when a bound is missing), like the real Job Management API.
+ * Inline MSW handlers for the five endpoints, used by the `useWeekData` tests. Every request is
+ * recorded, and the range endpoints honor `from`/`to` inclusively (400 when a bound is missing),
+ * like the real Job Management API.
  */
 
-export type Endpoint = 'schedules' | 'absences' | 'jobs' | 'employees'
+export type Endpoint = 'schedules' | 'absences' | 'publishedDays' | 'jobs' | 'employees'
 
 export interface RecordedRequest {
   endpoint: Endpoint
@@ -23,9 +24,23 @@ export interface WeekDataset {
   employees: Employee[]
   schedules: ScheduleResponse[]
   absences: AbsenceResponse[]
+  publishedDays: PublishedDayResponse[]
 }
 
-/** Weeks of Nov 22, Nov 29 and Dec 6, 2026, plus one record far away (Jan 2027). */
+/** One published day per date from `from` to `to`, both inclusive. */
+export function publishedDaysBetween(from: IsoDate, to: IsoDate): PublishedDayResponse[] {
+  const days: PublishedDayResponse[] = []
+  for (let date = from; date <= to; date = addDays(date, 1)) {
+    days.push(makePublishedDay(date))
+  }
+  return days
+}
+
+/**
+ * Weeks of Nov 22, Nov 29 and Dec 6, 2026, plus one record far away (Jan 2027). Every date from
+ * Nov 1, 2026 to Feb 28, 2027 is published, so these tests see every record unless a test says
+ * otherwise.
+ */
 export function sampleDataset(): WeekDataset {
   return {
     jobs: [
@@ -48,6 +63,7 @@ export function sampleDataset(): WeekDataset {
       makeAbsence({ id: 1, employeesId: 33, date: '2026-12-03', absenceType: 'Off', absenceComment: 'Doctor' }),
       makeAbsence({ id: 2, employeesId: 34, date: '2026-12-08', absenceType: 'Sick' }),
     ],
+    publishedDays: publishedDaysBetween('2026-11-01', '2027-02-28'),
   }
 }
 
@@ -69,10 +85,11 @@ function endpointBase(url: string): string {
   return url.split('?')[0] ?? url
 }
 
-/** Base URLs (no query string) of the four endpoints, from the app's own URL builders. */
+/** Base URLs (no query string) of the five endpoints, from the app's own URL builders. */
 export const ENDPOINT_URLS: Record<Endpoint, string> = {
   schedules: endpointBase(schedulesUrl({ from: '2000-01-01', to: '2000-01-01' })),
   absences: endpointBase(absencesUrl({ from: '2000-01-01', to: '2000-01-01' })),
+  publishedDays: endpointBase(publishedDaysUrl({ from: '2000-01-01', to: '2000-01-01' })),
   jobs: jobsUrl(),
   employees: employeesUrl(),
 }
@@ -129,6 +146,7 @@ export function weekDataHandlers(
   return [
     ranged('schedules', () => dataset.schedules),
     ranged('absences', () => dataset.absences),
+    ranged('publishedDays', () => dataset.publishedDays),
     catalog('jobs', () => dataset.jobs),
     catalog('employees', () => dataset.employees),
   ]

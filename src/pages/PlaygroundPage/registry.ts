@@ -222,7 +222,7 @@ const organisms: DemoLevel = {
     {
       id: 'app-header',
       title: 'AppHeader',
-      note: 'Prototype .app-header. Check at 360px and 1280px.',
+      note: 'Prototype .app-header layout with the HM Brandt logo. Check at 360px, 768px and 1280px.',
       Component: AppHeaderDemo,
     },
   ],

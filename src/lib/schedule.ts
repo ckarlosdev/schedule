@@ -46,11 +46,22 @@ export interface AbsenceEntry {
 /** One calendar day of the displayed week. */
 export interface Day {
   date: IsoDate
+  /**
+   * Whether the office has published this date. An unpublished day always has empty `jobs` and
+   * `absences` (set by `buildWeek`, the single publication gate; design.md Decision 2).
+   */
+  isPublished: boolean
   /** Ordered by start time, then job number. */
   jobs: JobEntry[]
   /** Ordered by employee name. */
   absences: AbsenceEntry[]
 }
+
+/**
+ * The notice an unpublished day shows in place of its jobs and absences, in every layout, mode and
+ * filter (design.md Decision 3). One constant for the day organisms, the playground and the tests.
+ */
+export const UNPUBLISHED_DAY_MESSAGE = 'Schedule not published yet'
 
 /** "My week" or "Everyone" (design.md Decision 9). */
 export type Mode = 'mine' | 'everyone'

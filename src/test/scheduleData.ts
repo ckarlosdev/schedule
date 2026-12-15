@@ -36,8 +36,14 @@ export function makeAbsenceEntry(
   return { type: 'Off', comment: '', ...overrides }
 }
 
+/** A published day (the common case); see `makeUnpublishedDay` for the other one. */
 export function makeDay(date: IsoDate, jobs: JobEntry[] = [], absences: AbsenceEntry[] = []): Day {
-  return { date, jobs, absences }
+  return { date, isPublished: true, jobs, absences }
+}
+
+/** An unpublished day, as `buildWeek` returns it: no jobs and no absences (design.md Decision 2). */
+export function makeUnpublishedDay(date: IsoDate): Day {
+  return { date, isPublished: false, jobs: [], absences: [] }
 }
 
 /** A five-person crew, supervisor first, as buildWeek sorts it. */

@@ -66,7 +66,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className={cx('flex rounded-xl border border-border bg-surface p-[3px]', className)}
+      className={cx('flex rounded-xl border border-border bg-surface-2 p-[3px]', className)}
     >
       {options.map((option, index) => {
         const checked = option.value === value
@@ -85,7 +85,7 @@ export function SegmentedControl<T extends string>({
             className={cx(
               "relative min-h-[38px] flex-1 cursor-pointer rounded-[9px] px-3.5 font-semibold whitespace-nowrap before:absolute before:inset-x-0 before:-inset-y-[3px] before:content-[''] md:min-h-[34px]",
               checked
-                ? 'bg-surface-3 text-text shadow-[0_1px_2px_rgba(0,0,0,0.4)]'
+                ? 'bg-surface text-text shadow-[0_1px_2px_var(--color-shadow)]'
                 : 'bg-transparent text-muted hover:text-text',
             )}
           >

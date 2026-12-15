@@ -87,16 +87,24 @@ function toAbsenceEntry(absence: AbsenceResponse, employeesById: ReadonlyMap<num
  * Pure: joins one week's schedules and absences with the catalogs into seven `Day`s, Sunday to
  * Saturday. Records dated outside the week are ignored. Unknown jobs and employees get fallback
  * labels and are never dropped. Terminated employees are shown like any other.
+ *
+ * This is the single publication gate (design.md Decision 2): a date that is not in
+ * `publishedDates` gets `isPublished: false` and no jobs or absences, and that date's schedules
+ * and absences are ignored. Everything downstream (modes, filters, entry lookup) inherits it.
  */
 export function buildWeek(
   schedules: readonly ScheduleResponse[],
   absences: readonly AbsenceResponse[],
+  publishedDates: ReadonlySet<IsoDate>,
   jobsById: ReadonlyMap<number, Job>,
   employeesById: ReadonlyMap<number, Employee>,
   weekStart: IsoDate,
 ): Day[] {
-  const days = weekDays(weekStart).map((date): Day => ({ date, jobs: [], absences: [] }))
-  const daysByDate = new Map(days.map((day) => [day.date, day]))
+  const days = weekDays(weekStart).map(
+    (date): Day => ({ date, isPublished: publishedDates.has(date), jobs: [], absences: [] }),
+  )
+  // Only published days receive records; unpublished and out-of-week dates find no day.
+  const daysByDate = new Map(days.filter((day) => day.isPublished).map((day) => [day.date, day]))
 
   for (const schedule of schedules) {
     daysByDate.get(schedule.date)?.jobs.push(toJobEntry(schedule, jobsById, employeesById))

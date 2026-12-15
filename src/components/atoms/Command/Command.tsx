@@ -49,7 +49,7 @@ export function CommandList({ className, ...rest }: CommandListProps) {
     <CommandPrimitive.List
       className={cx(
         'max-h-[60vh] overflow-auto rounded-xl border border-border bg-surface-2 p-1.5',
-        'shadow-[0_12px_32px_rgba(0,0,0,0.5)]',
+        'shadow-[0_12px_32px_var(--color-shadow)]',
         className,
       )}
       {...rest}

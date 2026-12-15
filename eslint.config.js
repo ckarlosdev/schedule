@@ -11,6 +11,10 @@ import tseslint from 'typescript-eslint'
  * Zones use plain directory paths (not globs) so matching also works with Windows path separators.
  * `target` is the importing folder and `from` the folders it may not import from; `except` paths are
  * relative to their `from` folder.
+ *
+ * Static files in `src/assets/` (images, icons) are not restricted: any component level may import
+ * them, since they carry no behavior or data (change brand-light-theme-published-days, design.md
+ * Decision 7).
  */
 const SRC = './src'
 const COMPONENTS = `${SRC}/components`
