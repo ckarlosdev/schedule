@@ -11,17 +11,21 @@ import {
   formatWeekdayShort,
   type IsoDate,
 } from '../../../lib/dates'
-import type { Day } from '../../../lib/schedule'
+import { UNPUBLISHED_DAY_MESSAGE, type Day } from '../../../lib/schedule'
 
 export interface DayRowProps {
   day: Day
   /** Today's date, passed by the page (the component never reads the clock). */
   today: IsoDate
-  /** Shown when the day has no jobs: "No jobs", or "Not scheduled" in "My week" mode. */
+  /**
+   * Shown when the day has no jobs: "No jobs", or "Not scheduled" in "My week" mode. Ignored on an
+   * unpublished day, which shows the unpublished notice instead.
+   */
   emptyMessage?: string
   /**
    * Omit the empty message when the day has no jobs but has absences, so the "N off" badge speaks for
-   * the day ("My week": an absent day is not "Not scheduled"). Default false.
+   * the day ("My week": an absent day is not "Not scheduled"). Default false. Ignored on an
+   * unpublished day.
    */
   hideEmptyWithAbsences?: boolean
   /** The highlighted employee (the chosen one, or the employee filter's): their jobs' chips. */
@@ -40,10 +44,14 @@ function plural(count: number, singular: string, pluralForm = `${singular}s`): s
 /**
  * Accessible name of the row, e.g. "Monday, November 30, Today: 2 jobs, 2 absent",
  * "Sunday, November 29: No jobs" or, without the empty message, "Thursday, December 3: 1 absent".
- * The visible chips and badge are summarized here.
+ * An unpublished day reads "Thursday, December 17: Schedule not published yet". The visible chips
+ * and badge (or the notice) are summarized here.
  */
 function rowLabel(day: Day, isToday: boolean, emptyMessage: string | null): string {
   const date = `${formatWeekdayMonthDay(day.date)}${isToday ? ', Today' : ''}`
+  if (!day.isPublished) {
+    return `${date}: ${UNPUBLISHED_DAY_MESSAGE}`
+  }
   const parts = [
     day.jobs.length === 0 ? emptyMessage : plural(day.jobs.length, 'job'),
     day.absences.length === 0 ? null : `${day.absences.length} absent`,
@@ -71,7 +79,9 @@ function highlightDescription(day: Day, highlightEmployeeId: number | null): str
 /**
  * One day of the phone week overview (prototype `.day-row`, `.is-today`): date, a chip per job
  * number in day order (or the empty message), an "N off" absence badge and a chevron. The whole
- * row is a button that opens the day.
+ * row is a button that opens the day. An unpublished day shows only the unpublished notice in place
+ * of the chips and badge (design.md Decision 3); it keeps the chevron, the Today style and stays
+ * tappable.
  */
 export function DayRow({
   day,
@@ -84,8 +94,10 @@ export function DayRow({
   className,
 }: DayRowProps) {
   const isToday = day.date === today
+  const isPublished = day.isPublished
   const shownEmptyMessage = hideEmptyWithAbsences && day.absences.length > 0 ? null : emptyMessage
-  const description = highlightDescription(day, highlightEmployeeId)
+  // An unpublished day has no jobs (buildWeek), so there is never a highlight to describe.
+  const description = isPublished ? highlightDescription(day, highlightEmployeeId) : null
   const descriptionId = useId()
   return (
     <button
@@ -108,7 +120,9 @@ export function DayRow({
         isToday={isToday}
       />
       <span className="flex min-w-0 flex-wrap gap-1.5">
-        {day.jobs.length === 0 ? (
+        {!isPublished ? (
+          <EmptyState inline message={UNPUBLISHED_DAY_MESSAGE} />
+        ) : day.jobs.length === 0 ? (
           shownEmptyMessage !== null && <EmptyState inline message={shownEmptyMessage} />
         ) : (
           day.jobs.map((entry) => (
@@ -123,7 +137,8 @@ export function DayRow({
           ))
         )}
       </span>
-      {day.absences.length > 0 ? <Badge tone="absence">{day.absences.length} off</Badge> : <span />}
+      {/* The empty span keeps the badge column when there is no badge (or the day is unpublished). */}
+      {isPublished && day.absences.length > 0 ? <Badge tone="absence">{day.absences.length} off</Badge> : <span />}
       <Icon name="chevron-right" className="text-faint" />
       {description !== null && (
         <span id={descriptionId} className="sr-only">

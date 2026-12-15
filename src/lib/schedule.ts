@@ -57,6 +57,12 @@ export interface Day {
   absences: AbsenceEntry[]
 }
 
+/**
+ * The notice an unpublished day shows in place of its jobs and absences, in every layout, mode and
+ * filter (design.md Decision 3). One constant for the day organisms, the playground and the tests.
+ */
+export const UNPUBLISHED_DAY_MESSAGE = 'Schedule not published yet'
+
 /** "My week" or "Everyone" (design.md Decision 9). */
 export type Mode = 'mine' | 'everyone'
 

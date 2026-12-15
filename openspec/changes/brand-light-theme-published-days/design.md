@@ -67,6 +67,7 @@ Current code that this change touches:
 ### 3. One notice, shown by the day organisms
 - `DayRow`, `DayAgenda` and `DayColumn` read `day.isPublished`. When it is false they render `EmptyState` with the message "Schedule not published yet" and the existing `clock` icon. In `DayRow` it is the `inline` variant.
 - In that case they render no chips, absence badge, job cards or absence list, and they ignore `emptyMessage` and `hideEmptyWithAbsences`. The page therefore keeps passing "No jobs" / "Not scheduled" exactly as today.
+- In `DayAgenda` the subtitle shows only the date (for example "December 17, 2026"), without the "· N jobs" count, so an unpublished day does not read as a day with no work.
 - The `DayRow` accessible name becomes, for example, "Thursday, December 17: Schedule not published yet".
 - An unpublished row stays tappable and opens its day view. Day stepping, swipes and the Today highlight are unchanged.
 - The message is one exported constant, so the organisms, the playground and the tests use the same text.

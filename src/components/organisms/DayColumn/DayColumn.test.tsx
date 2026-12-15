@@ -1,7 +1,9 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { JOB_2402, MONDAY, MONDAY_ABSENCES, makeDay } from '../../../test/scheduleData'
+import { UNPUBLISHED_DAY_MESSAGE, type Day } from '../../../lib/schedule'
+import { JOB_2402, MONDAY, MONDAY_ABSENCES, makeDay, makeUnpublishedDay } from '../../../test/scheduleData'
+import { Icon } from '../../atoms/Icon'
 import { DayColumn, type DayColumnProps } from './DayColumn'
 
 const TODAY = '2026-11-30'
@@ -152,5 +154,75 @@ describe('DayColumn', () => {
     expect(screen.getByText('Hank Lee')).toHaveTextContent(/^Hank Lee$/)
     expect(screen.getByText('Hank Lee')).toHaveClass('text-me-highlight')
     expect(screen.queryByText(/\(you\)/)).not.toBeInTheDocument()
+  })
+  // schedule-publication: Unpublished day notice, "Desktop week grid" (design.md Decision 3).
+  describe('unpublished day', () => {
+    const THURSDAY = '2026-12-03'
+    const UNPUBLISHED = makeUnpublishedDay(THURSDAY)
+    /** Defensive: a day marked unpublished that still carries records (buildWeek never builds one). */
+    const UNPUBLISHED_WITH_RECORDS: Day = { ...MONDAY, date: THURSDAY, isPublished: false }
+
+    function clockSvg(): string {
+      const { container, unmount } = render(<Icon name="clock" />)
+      const markup = container.querySelector('svg')!.innerHTML
+      unmount()
+      return markup
+    }
+
+    it('Desktop week grid: the column shows "Schedule not published yet" with the clock icon, and no job cards or absences', () => {
+      const clock = clockSvg()
+      setup({ day: UNPUBLISHED })
+      const column = screen.getByRole('region', { name: 'Thursday, December 3' })
+      const notice = within(column).getByText(UNPUBLISHED_DAY_MESSAGE)
+      expect(notice.parentElement!.querySelector('svg')!.innerHTML).toBe(clock)
+      expect(within(column).queryByRole('list')).not.toBeInTheDocument()
+      expect(within(column).queryByText('No jobs')).not.toBeInTheDocument()
+      expect(within(column).getByText('THU')).toBeInTheDocument()
+    })
+
+    it('renders no job cards, job count or absences even when the day still carries records', () => {
+      setup({ day: UNPUBLISHED_WITH_RECORDS, today: '2026-12-02' })
+      const column = screen.getByRole('region', { name: 'Thursday, December 3' })
+      expect(within(column).getByText(UNPUBLISHED_DAY_MESSAGE)).toBeInTheDocument()
+      expect(within(column).queryByRole('list')).not.toBeInTheDocument()
+      expect(within(column).queryByRole('button')).not.toBeInTheDocument()
+      expect(within(column).queryByText('#2402')).not.toBeInTheDocument()
+      expect(within(column).queryByText('Hank Lee')).not.toBeInTheDocument()
+      // No count in the head: neither the number nor its screen-reader unit.
+      expect(within(column).queryByText(/^jobs?$/)).not.toBeInTheDocument()
+      expect(within(column).queryByText('2')).not.toBeInTheDocument()
+    })
+
+    it('ignores emptyMessage and hideEmptyWithAbsences: the notice replaces "Not scheduled"', () => {
+      setup({ day: UNPUBLISHED, emptyMessage: 'Not scheduled', hideEmptyWithAbsences: true })
+      expect(screen.getByText(UNPUBLISHED_DAY_MESSAGE)).toBeInTheDocument()
+      expect(screen.queryByText('Not scheduled')).not.toBeInTheDocument()
+    })
+
+    it('Today not published: the column is still labeled "Today" and shows the notice', () => {
+      setup({ day: UNPUBLISHED, today: THURSDAY })
+      const column = screen.getByRole('region', { name: 'Thursday, December 3' })
+      expect(within(column).getByText('Today')).toBeInTheDocument()
+      expect(within(column).getByText(UNPUBLISHED_DAY_MESSAGE)).toBeInTheDocument()
+    })
+
+    // The Today highlight is styling with no ARIA equivalent beyond the "Today" label, so the classes are the behavior.
+    it('Today not published: keeps the same Today highlight as a published today', () => {
+      const { unmount } = render(<DayColumn day={makeDay(THURSDAY)} today={THURSDAY} onSelectEntry={vi.fn()} />)
+      const published = screen.getByRole('region').className
+      const otherDay = render(<DayColumn day={makeDay(THURSDAY)} today={TODAY} onSelectEntry={vi.fn()} />)
+      const notToday = within(otherDay.container).getByRole('region').className
+      otherDay.unmount()
+      unmount()
+      expect(published).not.toBe(notToday)
+
+      setup({ day: UNPUBLISHED, today: THURSDAY })
+      expect(screen.getByRole('region').className).toBe(published)
+    })
+
+    it('keeps the selected-day highlight', () => {
+      setup({ day: UNPUBLISHED, highlighted: true })
+      expect(screen.getByRole('region', { name: 'Thursday, December 3' })).toHaveAttribute('data-highlighted', 'true')
+    })
   })
 })

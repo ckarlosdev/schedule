@@ -8,17 +8,21 @@ import { EmptyState } from '../../molecules/EmptyState'
 import { AbsenceList } from '../AbsenceList'
 import { JobCard } from '../JobCard'
 import { formatMonthDayYear, formatWeekdayLong, type IsoDate } from '../../../lib/dates'
-import type { Day } from '../../../lib/schedule'
+import { UNPUBLISHED_DAY_MESSAGE, type Day } from '../../../lib/schedule'
 
 export interface DayAgendaProps {
   day: Day
   /** Today's date, passed by the page (the component never reads the clock). */
   today: IsoDate
-  /** Shown when the day has no jobs: "No jobs", or "Not scheduled" in "My week" mode. */
+  /**
+   * Shown when the day has no jobs: "No jobs", or "Not scheduled" in "My week" mode. Ignored on an
+   * unpublished day, which shows the unpublished notice instead.
+   */
   emptyMessage?: string
   /**
    * Omit the empty message when the day has no jobs but has absences, so the absences speak for the
-   * day ("My week": an absent day is not "Not scheduled"). Default false.
+   * day ("My week": an absent day is not "Not scheduled"). Default false. Ignored on an unpublished
+   * day.
    */
   hideEmptyWithAbsences?: boolean
   /** The highlighted employee (the chosen one, or the employee filter's), in the crews and absences. */
@@ -49,7 +53,9 @@ export interface DayAgendaProps {
 /**
  * Phone day view (prototype `.agenda`): back / title / previous and next day, a compact `JobCard`
  * per job (or the empty message) and the day's absences. A horizontal touch swipe changes the day;
- * it needs at least 50px, ignores the mouse and never blocks vertical scrolling.
+ * it needs at least 50px, ignores the mouse and never blocks vertical scrolling. An unpublished day
+ * shows only the unpublished notice, and its subtitle only the date, without the job count
+ * (design.md Decision 3); the header controls and the swipe work as on any other day.
  */
 export function DayAgenda({
   day,
@@ -76,6 +82,7 @@ export function DayAgenda({
     preventScrollOnSwipe: false,
   })
   const isToday = day.date === today
+  const isPublished = day.isPublished
   const jobCount = day.jobs.length
   const showEmpty = jobCount === 0 && !(hideEmptyWithAbsences && day.absences.length > 0)
 
@@ -99,7 +106,8 @@ export function DayAgenda({
             {isToday && <Badge tone="today">Today</Badge>}
           </Text>
           <Text variant="muted" className="mt-0.5">
-            {formatMonthDayYear(day.date)} · {jobCount} {jobCount === 1 ? 'job' : 'jobs'}
+            {formatMonthDayYear(day.date)}
+            {isPublished && ` · ${jobCount} ${jobCount === 1 ? 'job' : 'jobs'}`}
           </Text>
         </div>
         <IconButton label="Previous day" onClick={onPrevious}>
@@ -110,31 +118,37 @@ export function DayAgenda({
         </IconButton>
       </div>
 
-      {showEmpty && <EmptyState message={emptyMessage} />}
-      {jobCount > 0 && (
-        <ul aria-label="Jobs" className="m-0 flex list-none flex-col gap-2.5 p-0">
-          {day.jobs.map((entry) => (
-            <li key={entry.id}>
-              <JobCard
-                entry={entry}
-                variant="compact"
-                selected={selectedEntryId !== null && entry.id === selectedEntryId}
-                highlightEmployeeId={highlightEmployeeId}
-                highlightIsSelf={highlightIsSelf}
-                onSelect={onSelectEntry}
-              />
-            </li>
-          ))}
-        </ul>
-      )}
+      {!isPublished ? (
+        <EmptyState icon="clock" message={UNPUBLISHED_DAY_MESSAGE} />
+      ) : (
+        <>
+          {showEmpty && <EmptyState message={emptyMessage} />}
+          {jobCount > 0 && (
+            <ul aria-label="Jobs" className="m-0 flex list-none flex-col gap-2.5 p-0">
+              {day.jobs.map((entry) => (
+                <li key={entry.id}>
+                  <JobCard
+                    entry={entry}
+                    variant="compact"
+                    selected={selectedEntryId !== null && entry.id === selectedEntryId}
+                    highlightEmployeeId={highlightEmployeeId}
+                    highlightIsSelf={highlightIsSelf}
+                    onSelect={onSelectEntry}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
 
-      <AbsenceList
-        absences={day.absences}
-        highlightEmployeeId={highlightEmployeeId}
-        highlightIsSelf={highlightIsSelf}
-        // Without jobs or an empty message above, the absences follow the day heading directly.
-        className={jobCount > 0 || showEmpty ? 'mt-5' : undefined}
-      />
+          <AbsenceList
+            absences={day.absences}
+            highlightEmployeeId={highlightEmployeeId}
+            highlightIsSelf={highlightIsSelf}
+            // Without jobs or an empty message above, the absences follow the day heading directly.
+            className={jobCount > 0 || showEmpty ? 'mt-5' : undefined}
+          />
+        </>
+      )}
     </section>
   )
 }

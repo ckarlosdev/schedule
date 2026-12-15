@@ -24,7 +24,7 @@ import {
   type IsoDate,
 } from '../../lib/dates'
 import { filterByEmployee } from '../../lib/filters'
-import type { Day, JobEntry, Mode } from '../../lib/schedule'
+import { UNPUBLISHED_DAY_MESSAGE, type Day, type JobEntry, type Mode } from '../../lib/schedule'
 import { FIXTURE_REFS, UNKNOWN_EMPLOYEE_ID, fixture } from '../../mocks/fixture'
 import { Readout, Variant } from './DemoParts'
 
@@ -89,6 +89,15 @@ const SUNDAY = WEEK[0]
 const MONDAY = WEEK[1]
 const TODAY_DAY = WEEK.find((day) => day.date === TODAY)
 const MARIA_ABSENCE_DAY = WEEK.find((day) => day.absences.some((absence) => absence.employeeId === MARIA))
+
+/** Next week: partially published (its Thursday, Friday and Saturday are not, design.md Decision 4). */
+const NEXT_WEEK_START = addWeeks(THIS_WEEK, 1)
+const NEXT_WEEK = weekOf(NEXT_WEEK_START)
+const MY_NEXT_WEEK = filterByEmployee(NEXT_WEEK, MARIA)
+/** Next week's Thursday: the first unpublished fixture date (it has schedules and absences). */
+const UNPUBLISHED_DATE: IsoDate = FIXTURE_REFS.unpublishedDates(TODAY)[0] ?? addDays(NEXT_WEEK_START, 4)
+const UNPUBLISHED_DAY = NEXT_WEEK.find((day) => day.date === UNPUBLISHED_DATE)
+const MY_UNPUBLISHED_DAY = MY_NEXT_WEEK.find((day) => day.date === UNPUBLISHED_DATE)
 
 // ---------------------------------------------------------------------------------------------
 // Demo helpers
@@ -274,6 +283,34 @@ export function DayRowDemo() {
               />
             )}
           </Variant>
+          <Variant label={`unpublished (next Thursday, ${UNPUBLISHED_DATE}): notice only, no chips or "N off"; name ends ": ${UNPUBLISHED_DAY_MESSAGE}"`}>
+            {UNPUBLISHED_DAY ? (
+              <DayRow day={UNPUBLISHED_DAY} today={TODAY} highlightEmployeeId={MARIA} onSelect={setSelected} />
+            ) : (
+              <Missing what="unpublished day" />
+            )}
+          </Variant>
+          <Variant label='unpublished + today (today passed as that date): Today style and ", Today" kept'>
+            {UNPUBLISHED_DAY ? (
+              <DayRow day={UNPUBLISHED_DAY} today={UNPUBLISHED_DATE} highlightEmployeeId={MARIA} onSelect={setSelected} />
+            ) : (
+              <Missing what="unpublished day" />
+            )}
+          </Variant>
+          <Variant label='unpublished in My week ("Not scheduled" and hideEmptyWithAbsences passed, both ignored)'>
+            {MY_UNPUBLISHED_DAY ? (
+              <DayRow
+                day={MY_UNPUBLISHED_DAY}
+                today={TODAY}
+                emptyMessage="Not scheduled"
+                hideEmptyWithAbsences
+                highlightEmployeeId={MARIA}
+                onSelect={setSelected}
+              />
+            ) : (
+              <Missing what="unpublished day in My week" />
+            )}
+          </Variant>
         </div>
       </PhoneFrame>
     </>
@@ -292,9 +329,19 @@ export function WeekListDemo() {
   return (
     <>
       <MyWeekToggle checked={myWeek} onChange={setMyWeek} />
+      <div className="flex flex-wrap gap-2">
+        <Button
+          onClick={() => {
+            setWeekStart(NEXT_WEEK_START)
+            setLastAction('jump to next week')
+          }}
+        >
+          Partially published week (next week)
+        </Button>
+      </div>
       <Readout>
         week: {formatWeekRange(weekStart)} | last action: {lastAction} (swipe with touch emulation in DevTools; the
-        fixture covers the previous, current and next week)
+        fixture covers the previous, current and next week; next week's Thu-Sat are unpublished)
       </Readout>
       <PhoneFrame>
         <WeekList
@@ -343,6 +390,7 @@ export function DayAgendaDemo() {
           <Button onClick={() => setDate(SPECIAL.mariaJob?.date ?? TODAY)}>Maria's job day</Button>
         )}
         {SPECIAL.unknownJob && <Button onClick={() => setDate(SPECIAL.unknownJob?.date ?? TODAY)}>Unknown job day</Button>}
+        <Button onClick={() => setDate(UNPUBLISHED_DATE)}>Unpublished day (next Thursday)</Button>
       </div>
       <Readout>
         date: {date} | selected entry: {selected ?? 'none'} | last action: {lastAction}
@@ -371,25 +419,37 @@ export function DayAgendaDemo() {
   )
 }
 
+interface DayColumnVariant {
+  label: string
+  day: Day | undefined
+  highlighted: boolean
+  emptyMessage?: string
+  /** Defaults to the real today. */
+  today?: IsoDate
+}
+
 export function DayColumnDemo() {
   const [selected, setSelected] = useState<number | null>(null)
   const tuesday = WEEK[2]
+  const variants: DayColumnVariant[] = [
+    { label: 'today', day: TODAY_DAY, highlighted: false },
+    { label: 'highlighted (selected day)', day: tuesday, highlighted: true },
+    { label: 'empty Sunday', day: SUNDAY, highlighted: false },
+    { label: 'Not scheduled', day: MY_WEEK[0], highlighted: false, emptyMessage: 'Not scheduled' },
+    { label: 'unpublished (next Thursday)', day: UNPUBLISHED_DAY, highlighted: false },
+    { label: 'unpublished + today', day: UNPUBLISHED_DAY, highlighted: false, today: UNPUBLISHED_DATE },
+  ]
   return (
     <>
       <Readout>last onSelectEntry: {selected ?? 'none'}. Highlighted employee: Maria Lopez.</Readout>
       <div className="flex items-start gap-2.5 overflow-x-auto pb-2">
-        {[
-          { label: 'today', day: TODAY_DAY, highlighted: false },
-          { label: 'highlighted (selected day)', day: tuesday, highlighted: true },
-          { label: 'empty Sunday', day: SUNDAY, highlighted: false },
-          { label: 'Not scheduled', day: MY_WEEK[0], highlighted: false, emptyMessage: 'Not scheduled' },
-        ].map(({ label, day, highlighted, emptyMessage }) => (
+        {variants.map(({ label, day, highlighted, emptyMessage, today = TODAY }) => (
           <div key={label} className="flex w-[190px] shrink-0 flex-col gap-1 p-0.5">
             <span className="font-mono text-xs text-faint">{label}</span>
             {day ? (
               <DayColumn
                 day={day}
-                today={TODAY}
+                today={today}
                 emptyMessage={emptyMessage}
                 highlightEmployeeId={MARIA}
                 highlighted={highlighted}
@@ -410,16 +470,39 @@ export function WeekGridDemo() {
   const [highlightedDate, setHighlightedDate] = useState<IsoDate | null>(null)
   const [selected, setSelected] = useState<number | null>(null)
   const [myWeek, setMyWeek] = useState(false)
-  const days = myWeek ? MY_WEEK : WEEK
+  const [nextWeek, setNextWeek] = useState(false)
+  const week = nextWeek ? NEXT_WEEK : WEEK
+  const days = nextWeek ? (myWeek ? MY_NEXT_WEEK : NEXT_WEEK) : myWeek ? MY_WEEK : WEEK
+
+  const showWeek = (next: boolean) => {
+    setNextWeek(next)
+    setHighlightedDate(null)
+  }
 
   return (
     <>
       <MyWeekToggle checked={myWeek} onChange={setMyWeek} />
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Week">
+        <Button
+          aria-pressed={!nextWeek}
+          className={!nextWeek ? 'border-accent text-accent' : undefined}
+          onClick={() => showWeek(false)}
+        >
+          This week
+        </Button>
+        <Button
+          aria-pressed={nextWeek}
+          className={nextWeek ? 'border-accent text-accent' : undefined}
+          onClick={() => showWeek(true)}
+        >
+          Next week (partially published)
+        </Button>
+      </div>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Highlighted day">
         <Button aria-pressed={highlightedDate === null} onClick={() => setHighlightedDate(null)}>
           None
         </Button>
-        {WEEK.map((day) => (
+        {week.map((day) => (
           <Button
             key={day.date}
             aria-pressed={highlightedDate === day.date}

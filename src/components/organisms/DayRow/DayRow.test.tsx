@@ -2,7 +2,16 @@ import { createRef } from 'react'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { JOB_2402, JOB_2415, MONDAY, MONDAY_ABSENCES, makeDay, makeEntry } from '../../../test/scheduleData'
+import { UNPUBLISHED_DAY_MESSAGE, type Day } from '../../../lib/schedule'
+import {
+  JOB_2402,
+  JOB_2415,
+  MONDAY,
+  MONDAY_ABSENCES,
+  makeDay,
+  makeEntry,
+  makeUnpublishedDay,
+} from '../../../test/scheduleData'
 import { DayRow } from './DayRow'
 
 const TODAY = '2026-11-30'
@@ -192,6 +201,97 @@ describe('DayRow', () => {
       render(<DayRow day={MONDAY} today={TODAY} highlightEmployeeId={employeeId} onSelect={vi.fn()} />)
       expect(screen.getByText('2402')).not.toHaveClass('text-me-highlight')
       expect(screen.getByText('2415')).not.toHaveClass('text-me-highlight')
+    })
+  })
+
+  // schedule-publication: Unpublished day notice (design.md Decision 3).
+  describe('unpublished day', () => {
+    const THURSDAY = '2026-12-03'
+    const UNPUBLISHED = makeUnpublishedDay(THURSDAY)
+    /** Defensive: a day marked unpublished that still carries records (buildWeek never builds one). */
+    const UNPUBLISHED_WITH_RECORDS: Day = { ...MONDAY, date: THURSDAY, isPublished: false }
+
+    it('Phone week overview: shows "Schedule not published yet" instead of job chips, an absence count or "No jobs"', () => {
+      render(<DayRow day={UNPUBLISHED} today={TODAY} onSelect={vi.fn()} />)
+      const row = screen.getByRole('button', { name: `Thursday, December 3: ${UNPUBLISHED_DAY_MESSAGE}` })
+      expect(within(row).getByText(UNPUBLISHED_DAY_MESSAGE)).toBeInTheDocument()
+      expect(within(row).queryByText('No jobs')).not.toBeInTheDocument()
+      expect(within(row).queryByText(/off$/)).not.toBeInTheDocument()
+      // The date and the chevron stay.
+      expect(within(row).getByText('THU')).toBeInTheDocument()
+      expect(within(row).getByText('3')).toBeInTheDocument()
+    })
+
+    it('renders no chips, "N off" badge or job count even when the day still carries records', () => {
+      render(<DayRow day={UNPUBLISHED_WITH_RECORDS} today={TODAY} highlightEmployeeId={7} onSelect={vi.fn()} />)
+      const row = screen.getByRole('button', { name: `Thursday, December 3: ${UNPUBLISHED_DAY_MESSAGE}` })
+      expect(within(row).getByText(UNPUBLISHED_DAY_MESSAGE)).toBeInTheDocument()
+      expect(within(row).queryByText('2402')).not.toBeInTheDocument()
+      expect(within(row).queryByText('2415')).not.toBeInTheDocument()
+      expect(within(row).queryByText('2 off')).not.toBeInTheDocument()
+      expect(row).not.toHaveAccessibleName(/jobs?|absent/)
+    })
+
+    it('ignores emptyMessage and hideEmptyWithAbsences: the notice replaces "Not scheduled"', () => {
+      render(
+        <DayRow day={UNPUBLISHED} today={TODAY} emptyMessage="Not scheduled" hideEmptyWithAbsences onSelect={vi.fn()} />,
+      )
+      const row = screen.getByRole('button', { name: `Thursday, December 3: ${UNPUBLISHED_DAY_MESSAGE}` })
+      expect(within(row).getByText(UNPUBLISHED_DAY_MESSAGE)).toBeInTheDocument()
+      expect(within(row).queryByText('Not scheduled')).not.toBeInTheDocument()
+    })
+
+    it('ignores hideEmptyWithAbsences on a day that still carries absences', () => {
+      render(
+        <DayRow
+          day={{ ...makeDay(THURSDAY, [], MONDAY_ABSENCES), isPublished: false }}
+          today={TODAY}
+          emptyMessage="Not scheduled"
+          hideEmptyWithAbsences
+          onSelect={vi.fn()}
+        />,
+      )
+      const row = screen.getByRole('button', { name: `Thursday, December 3: ${UNPUBLISHED_DAY_MESSAGE}` })
+      expect(within(row).getByText(UNPUBLISHED_DAY_MESSAGE)).toBeInTheDocument()
+      expect(within(row).queryByText('2 off')).not.toBeInTheDocument()
+    })
+
+    it('Today not published: labeled "Today" and named "<date>, Today: Schedule not published yet"', () => {
+      render(<DayRow day={UNPUBLISHED} today={THURSDAY} onSelect={vi.fn()} />)
+      const row = screen.getByRole('button', { name: `Thursday, December 3, Today: ${UNPUBLISHED_DAY_MESSAGE}` })
+      expect(within(row).getByText('Today')).toBeInTheDocument()
+      expect(within(row).getByText(UNPUBLISHED_DAY_MESSAGE)).toBeInTheDocument()
+    })
+
+    // The Today highlight is styling with no ARIA equivalent beyond the "Today" label, so the classes are the behavior.
+    it('Today not published: keeps the same Today highlight as a published today', () => {
+      const { unmount } = render(<DayRow day={makeDay(THURSDAY)} today={THURSDAY} onSelect={vi.fn()} />)
+      const published = screen.getByRole('button').className
+      const otherDay = render(<DayRow day={makeDay(THURSDAY)} today={TODAY} onSelect={vi.fn()} />)
+      const notToday = within(otherDay.container).getByRole('button').className
+      otherDay.unmount()
+      unmount()
+      expect(published).not.toBe(notToday)
+
+      render(<DayRow day={UNPUBLISHED} today={THURSDAY} onSelect={vi.fn()} />)
+      expect(screen.getByRole('button').className).toBe(published)
+    })
+
+    it('stays a button that calls onSelect with its date', async () => {
+      const user = userEvent.setup()
+      const onSelect = vi.fn()
+      render(<DayRow day={UNPUBLISHED} today={TODAY} onSelect={onSelect} />)
+      await user.click(screen.getByRole('button', { name: `Thursday, December 3: ${UNPUBLISHED_DAY_MESSAGE}` }))
+      expect(onSelect).toHaveBeenCalledTimes(1)
+      expect(onSelect).toHaveBeenCalledWith(THURSDAY)
+    })
+
+    it('has no highlight description, even with a chosen employee on the carried records', () => {
+      render(<DayRow day={UNPUBLISHED_WITH_RECORDS} today={TODAY} highlightEmployeeId={7} onSelect={vi.fn()} />)
+      const row = screen.getByRole('button')
+      expect(row).not.toHaveAttribute('aria-describedby')
+      expect(row).toHaveAccessibleDescription('')
+      expect(screen.queryByText(/^Your jobs?:/)).not.toBeInTheDocument()
     })
   })
 

@@ -1,6 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { addDays, formatWeekdayMonthDay, type IsoDate } from '../../lib/dates'
+import { UNPUBLISHED_DAY_MESSAGE } from '../../lib/schedule'
+import { FIXTURE_REFS } from '../../mocks/fixture'
 import {
   DANIEL_ID,
   DESKTOP_WIDTH,
@@ -11,6 +13,7 @@ import {
   MARIA_ID,
   MONDAY,
   SUNDAY,
+  TODAY,
   TUESDAY,
   WEEK_DATES,
   absencesOn,
@@ -41,6 +44,8 @@ setupSchedulePageEnv()
 const DANIEL = employeeNameOf(DANIEL_ID)
 const NEXT_WEEK_DATES = WEEK_DATES.map((date) => addDays(date, 7))
 const dayName = (date: IsoDate) => formatWeekdayMonthDay(date)
+/** Next week's Thursday to Saturday: unpublished in the fixture (schedule-publication spec). */
+const UNPUBLISHED = new Set(FIXTURE_REFS.unpublishedDates(TODAY))
 
 type User = ReturnType<typeof renderSchedulePage>['user']
 
@@ -74,6 +79,14 @@ function countOfJob(jobsId: number, date: IsoDate): number {
 function expectRowsShowOnlyJob(list: HTMLElement, dates: IsoDate[], jobsId: number) {
   for (const date of dates) {
     const row = dayRow(list, dayName(date))
+    if (UNPUBLISHED.has(date)) {
+      // Job filter across a partially published week: the notice, never the job's entries.
+      expect(row).toHaveAccessibleName(`${dayName(date)}: ${UNPUBLISHED_DAY_MESSAGE}`)
+      expect(within(row).getByText(UNPUBLISHED_DAY_MESSAGE)).toBeInTheDocument()
+      expect(within(row).queryByText(jobNumberOf(jobsId))).not.toBeInTheDocument()
+      expect(within(row).queryByText('No jobs')).not.toBeInTheDocument()
+      continue
+    }
     const count = countOfJob(jobsId, date)
     expect(rowJobCount(row)).toBe(count)
     if (count === 0) expect(within(row).getByText('No jobs')).toBeInTheDocument()
@@ -137,7 +150,7 @@ describe('Filter by job', () => {
     expect(screen.queryByRole('list', { name: /^Absent/ })).not.toBeInTheDocument()
   })
 
-  it('Job filter across weeks: the next week shows only that job, or "No jobs"', async () => {
+  it('Job filter across weeks: the next week shows only that job, "No jobs", or the unpublished notice', async () => {
     const { user, params } = renderSchedulePage('/')
     await findWeekList()
     await searchAndSelect(user, '2402', /#2402/)

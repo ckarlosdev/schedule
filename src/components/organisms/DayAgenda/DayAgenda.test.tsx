@@ -2,7 +2,9 @@ import { createRef } from 'react'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
-import { JOB_2402, MONDAY, MONDAY_ABSENCES, makeDay } from '../../../test/scheduleData'
+import { UNPUBLISHED_DAY_MESSAGE, type Day } from '../../../lib/schedule'
+import { JOB_2402, MONDAY, MONDAY_ABSENCES, makeDay, makeUnpublishedDay } from '../../../test/scheduleData'
+import { Icon } from '../../atoms/Icon'
 import { swipe } from '../../../test/swipe'
 import { DayAgenda, type DayAgendaProps } from './DayAgenda'
 
@@ -213,6 +215,82 @@ describe('DayAgenda', () => {
       expect(name).toHaveTextContent(/^Ivy Moss$/)
       expect(name).toHaveClass('text-me-highlight')
       expect(screen.queryByText(/\(you\)/)).not.toBeInTheDocument()
+    })
+  })
+
+  // schedule-publication: Unpublished day notice, "Phone day view" (design.md Decision 3).
+  describe('unpublished day', () => {
+    const THURSDAY = '2026-12-03'
+    const UNPUBLISHED = makeUnpublishedDay(THURSDAY)
+    /** Defensive: a day marked unpublished that still carries records (buildWeek never builds one). */
+    const UNPUBLISHED_WITH_RECORDS: Day = { ...MONDAY, date: THURSDAY, isPublished: false }
+
+    function clockSvg(): string {
+      const { container, unmount } = render(<Icon name="clock" />)
+      const markup = container.querySelector('svg')!.innerHTML
+      unmount()
+      return markup
+    }
+
+    it('Phone day view: shows "Schedule not published yet" with the clock icon, and no job cards or absences', () => {
+      const clock = clockSvg()
+      setup({ day: UNPUBLISHED })
+      const agenda = screen.getByRole('region', { name: /^Thursday/ })
+      const notice = within(agenda).getByText(UNPUBLISHED_DAY_MESSAGE)
+      expect(notice.parentElement!.querySelector('svg')!.innerHTML).toBe(clock)
+      expect(within(agenda).queryByRole('list', { name: 'Jobs' })).not.toBeInTheDocument()
+      expect(within(agenda).queryByRole('list', { name: /^Absent/ })).not.toBeInTheDocument()
+      expect(within(agenda).queryByText('No jobs')).not.toBeInTheDocument()
+    })
+
+    it('renders no job cards or absences even when the day still carries records', () => {
+      setup({ day: UNPUBLISHED_WITH_RECORDS })
+      expect(screen.getByText(UNPUBLISHED_DAY_MESSAGE)).toBeInTheDocument()
+      expect(screen.queryByRole('list', { name: 'Jobs' })).not.toBeInTheDocument()
+      expect(screen.queryByText('#2402')).not.toBeInTheDocument()
+      expect(screen.queryByRole('list', { name: /^Absent/ })).not.toBeInTheDocument()
+      expect(screen.queryByText('Hank Lee')).not.toBeInTheDocument()
+    })
+
+    it('shows only the date in the subtitle, without the "· N jobs" count', () => {
+      setup({ day: UNPUBLISHED })
+      expect(screen.getByText('December 3, 2026')).toBeInTheDocument()
+      expect(screen.queryByText(/·/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/\b\d+ jobs?\b/)).not.toBeInTheDocument()
+    })
+
+    it('ignores emptyMessage and hideEmptyWithAbsences: the notice replaces "Not scheduled"', () => {
+      setup({ day: UNPUBLISHED, emptyMessage: 'Not scheduled', hideEmptyWithAbsences: true })
+      expect(screen.getByText(UNPUBLISHED_DAY_MESSAGE)).toBeInTheDocument()
+      expect(screen.queryByText('Not scheduled')).not.toBeInTheDocument()
+    })
+
+    it('Today not published: the heading keeps its "Today" badge and the notice shows', () => {
+      setup({ day: UNPUBLISHED, today: THURSDAY })
+      const heading = screen.getByRole('heading', { level: 2, name: /^Thursday/ })
+      expect(within(heading).getByText('Today')).toBeInTheDocument()
+      expect(screen.getByText(UNPUBLISHED_DAY_MESSAGE)).toBeInTheDocument()
+    })
+
+    it.each([
+      ['Back to week', 'onBack'],
+      ['Previous day', 'onPrevious'],
+      ['Next day', 'onNext'],
+    ] as const)('the controls to move still work: "%s" calls only %s', async (label, handler) => {
+      const { user, ...handlers } = setup({ day: UNPUBLISHED })
+      await user.click(screen.getByRole('button', { name: label }))
+      expect(handlers[handler]).toHaveBeenCalledTimes(1)
+      for (const [name, fn] of Object.entries(handlers)) {
+        if (name !== handler) expect(fn).not.toHaveBeenCalled()
+      }
+    })
+
+    it('a swipe still changes the day', () => {
+      const { onNext, onPrevious } = setup({ day: UNPUBLISHED })
+      swipe(screen.getByRole('region'), -200)
+      expect(onNext).toHaveBeenCalledTimes(1)
+      swipe(screen.getByRole('region'), 200)
+      expect(onPrevious).toHaveBeenCalledTimes(1)
     })
   })
 

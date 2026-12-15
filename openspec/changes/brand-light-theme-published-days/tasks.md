@@ -79,21 +79,22 @@ Development tasks are verified by `pnpm typecheck`, `pnpm lint`, `pnpm build` an
 
 ## 3. Unpublished-day presentation
 
-- [ ] 3.1 Add the exported notice constant "Schedule not published yet". Make `DayRow`, `DayAgenda` and `DayColumn` render it as described in design.md Decision 3:
+- [x] 3.1 Add the exported notice constant "Schedule not published yet". Make `DayRow`, `DayAgenda` and `DayColumn` render it as described in design.md Decision 3:
   - `EmptyState` with the `clock` icon; `inline` in `DayRow`;
   - no chips, badge, cards or absences;
+  - the `DayAgenda` subtitle without the "· N jobs" count;
   - `emptyMessage` and `hideEmptyWithAbsences` ignored;
   - the row's accessible name ending in ": Schedule not published yet".
 
   Verify that `pnpm typecheck` and `pnpm lint` pass.
-- [ ] 3.2 Add unpublished-day demos to `/__playground`: an unpublished `DayRow`, `DayAgenda` and `DayColumn`, plus a `WeekList` and a `WeekGrid` with a partially published week. Verify visually at 360px and 1280px.
-- [ ] 3.3 Check the page flows in `pnpm dev:mock` against the schedule-publication spec:
+- [x] 3.2 Add unpublished-day demos to `/__playground`: an unpublished `DayRow`, `DayAgenda` and `DayColumn`, plus a `WeekList` and a `WeekGrid` with a partially published week. Verify visually at 360px and 1280px.
+- [x] 3.3 Check the page flows in `pnpm dev:mock` against the schedule-publication spec:
   - next week's Thursday to Saturday show the notice in the phone overview, the day view and the grid, in "Everyone", in "My week", and with a job and an employee filter;
   - day stepping through those days works;
   - a URL with an `entry` from one of those days opens the week without a detail.
 
   Fix anything that does not match. Verify that each spec scenario behaves as described.
-- [ ] 3.4 **Tester:**
+- [x] 3.4 **Tester:**
   - Unit tests:
     - the three organisms in their unpublished state (notice shown, nothing else, empty messages ignored, `DayRow` accessible name);
     - `SchedulePage` flows with MSW: a partially published week in Everyone, My week, job filter and employee filter; the unpublished Today still highlighted; an `entry` on an unpublished day opens no detail; a published-days 500 shows the error state with no notice, and Retry recovers.

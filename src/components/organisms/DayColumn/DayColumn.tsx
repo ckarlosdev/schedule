@@ -9,17 +9,21 @@ import {
   formatWeekdayShort,
   type IsoDate,
 } from '../../../lib/dates'
-import type { Day } from '../../../lib/schedule'
+import { UNPUBLISHED_DAY_MESSAGE, type Day } from '../../../lib/schedule'
 
 export interface DayColumnProps {
   day: Day
   /** Today's date, passed by the page (the component never reads the clock). */
   today: IsoDate
-  /** Shown when the day has no jobs: "No jobs", or "Not scheduled" in "My week" mode. */
+  /**
+   * Shown when the day has no jobs: "No jobs", or "Not scheduled" in "My week" mode. Ignored on an
+   * unpublished day, which shows the unpublished notice instead.
+   */
   emptyMessage?: string
   /**
    * Omit the empty message when the day has no jobs but has absences, so the absences speak for the
-   * day ("My week": an absent day is not "Not scheduled"). Default false.
+   * day ("My week": an absent day is not "Not scheduled"). Default false. Ignored on an unpublished
+   * day.
    */
   hideEmptyWithAbsences?: boolean
   /** The highlighted employee (the chosen one, or the employee filter's), in the crews and absences. */
@@ -41,7 +45,9 @@ export interface DayColumnProps {
 /**
  * One day of the tablet/desktop grid (prototype `.day-col`, `.is-today`): a head with the date and
  * the job count, a full `JobCard` per job (or the empty message) and the day's absences. The
- * section is named by its date, e.g. "Monday, November 30".
+ * section is named by its date, e.g. "Monday, November 30". An unpublished day shows only the
+ * unpublished notice in its body, with no count in the head (design.md Decision 3); the Today and
+ * selected-day styles are unchanged.
  */
 export function DayColumn({
   day,
@@ -56,7 +62,10 @@ export function DayColumn({
   className,
 }: DayColumnProps) {
   const isToday = day.date === today
-  const jobCount = day.jobs.length
+  const isPublished = day.isPublished
+  // An unpublished day has no jobs or absences (buildWeek); the checks below keep that explicit.
+  const jobCount = isPublished ? day.jobs.length : 0
+  const showAbsences = isPublished && day.absences.length > 0
   const showEmpty = jobCount === 0 && !(hideEmptyWithAbsences && day.absences.length > 0)
 
   return (
@@ -97,7 +106,11 @@ export function DayColumn({
 
       {/* Prototype `.col-body`. */}
       <div className="flex flex-1 flex-col p-2">
-        {showEmpty && <EmptyState message={emptyMessage} />}
+        {!isPublished ? (
+          <EmptyState icon="clock" message={UNPUBLISHED_DAY_MESSAGE} />
+        ) : (
+          showEmpty && <EmptyState message={emptyMessage} />
+        )}
         {jobCount > 0 && (
           <ul aria-label="Jobs" className="m-0 flex list-none flex-col gap-2 p-0">
             {day.jobs.map((entry) => (
@@ -116,7 +129,7 @@ export function DayColumn({
         )}
       </div>
 
-      {day.absences.length > 0 && (
+      {showAbsences && (
         // Prototype `.col-abs`.
         <div className="border-t border-border p-2">
           <AbsenceList
