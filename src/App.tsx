@@ -12,11 +12,14 @@ const PlaygroundPage = import.meta.env.DEV ? lazy(() => import('./pages/Playgrou
  * Providers and routes. A single route, `/`, holds the whole view state in its search parameters
  * (design.md Decision 5) and renders `SchedulePage`. Any other path renders `NotFoundPage`, which
  * redirects to `/`.
+ *
+ * Paths are relative to Vite's `base` (`import.meta.env.BASE_URL`): `/` in dev, E2E and the plain
+ * build, `/schedule/` in the GitHub Pages build (`pnpm build:pages`).
  */
 function App() {
   return (
     <QueryProvider>
-      <BrowserRouter>
+      <BrowserRouter basename={import.meta.env.BASE_URL}>
         <Routes>
           <Route path="/" element={<SchedulePage />} />
           {import.meta.env.DEV && PlaygroundPage && (

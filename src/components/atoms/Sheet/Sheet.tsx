@@ -44,7 +44,7 @@ export function Sheet({
   return (
     <Drawer.Root open={open} onOpenChange={onOpenChange}>
       <Drawer.Portal>
-        <Drawer.Overlay className="fixed inset-0 z-40 bg-black/55" />
+        <Drawer.Overlay className="fixed inset-0 z-40 bg-scrim" />
         <Drawer.Content
           ref={contentRef}
           {...describedBy}
@@ -57,7 +57,7 @@ export function Sheet({
           onCloseAutoFocus={handleCloseAutoFocus}
           className={cx(
             'fixed inset-x-0 bottom-0 z-50 flex max-h-[88vh] flex-col rounded-t-[20px] border border-border bg-surface text-text',
-            'pb-[env(safe-area-inset-bottom)] shadow-[0_-16px_48px_rgba(0,0,0,0.5)] outline-none',
+            'pb-[env(safe-area-inset-bottom)] shadow-[0_-16px_48px_var(--color-shadow)] outline-none',
             className,
           )}
         >

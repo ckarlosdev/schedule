@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import type { Employee, Job } from '../../../api/types'
+import hmbLogo from '../../../assets/hmbLogo.png'
 import { cx } from '../../atoms/internal/cx'
 import { FilterChip } from '../../molecules/FilterChip'
 import { SegmentedControl, type SegmentedControlOption } from '../../molecules/SegmentedControl'
@@ -75,13 +76,14 @@ function areasKey(hasSeg: boolean, hasFilter: boolean): keyof typeof PHONE_AREAS
 }
 
 /**
- * The app's top bar (prototype `.app-header`): brand, identity pill, week navigation, search, the
- * "My week" / "Everyone" switch (only with a chosen employee) and the active filter chip (only when
- * a filter is active). One column pair on phones; two rows (plus the filter row) from 768px; one
+ * The app's top bar (prototype `.app-header` layout): the HM Brandt Demolition logo as the brand, the
+ * identity pill, week navigation, search, the "My week" / "Everyone" switch (only with a chosen
+ * employee) and the active filter chip (only when a filter is active). One column pair on phones; two rows (plus the filter row) from 768px; one
  * row (plus the filter row) from 1280px.
  *
  * It owns the translucent, blurred background and the bottom border; the AppShell layout makes it
- * sticky.
+ * sticky. The logo is imported from `src/assets/`: any component level may import static files
+ * (change brand-light-theme-published-days, design.md Decision 7).
  */
 export function AppHeader({
   rangeLabel,
@@ -121,14 +123,27 @@ export function AppHeader({
         MEDIUM_AREAS[areasKey(hasSeg, hasFilter)],
         'xl:grid-cols-[auto_auto_minmax(200px,1fr)_auto_auto]',
         hasFilter ? WIDE_AREAS.filter : WIDE_AREAS.none,
-        'border-b border-border bg-[rgba(11,14,20,0.86)] backdrop-blur-[12px]',
+        'border-b border-border bg-surface/85 backdrop-blur-[12px]',
         className,
       )}
     >
-      {/* Prototype `.brand` + `.logo`. The app name is the page's level-one heading. */}
-      <h1 className="m-0 flex items-center gap-2.5 text-base font-bold [grid-area:brand]">
-        <span aria-hidden="true" className="size-7 shrink-0 rounded-lg bg-linear-135 from-accent to-today" />
-        Schedule
+      {/*
+       * Prototype `.brand`. The company logo is the page's level-one heading; with the visually
+       * hidden " Schedule" its accessible name is "HM Brandt Demolition Schedule". The intrinsic
+       * width and height reserve the space while the image loads; `w-auto` keeps the aspect ratio.
+       */}
+      <h1 className="m-0 flex items-center [grid-area:brand]">
+        <img
+          src={hmbLogo}
+          alt="HM Brandt Demolition"
+          width={767}
+          height={251}
+          className="block h-8 w-auto max-w-none shrink-0 md:h-9"
+        />
+        {/* The separating space is its own text node: a leading space inside the span is
+            trimmed by some accessible-name implementations, gluing "Demolition" and "Schedule". */}
+        {' '}
+        <span className="sr-only">Schedule</span>
       </h1>
 
       <IdentityMenu

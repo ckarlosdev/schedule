@@ -2,13 +2,18 @@ import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { AppShell } from './AppShell'
 
-/** A header slot like the AppHeader organism's: a `<header>` (banner) with a heading. */
+/**
+ * A header slot like the AppHeader organism's: a `<header>` (banner) with a level-one heading. The
+ * heading's markup is AppHeader's concern (tested there); here it only needs a stable name.
+ */
+const BRAND = 'HM Brandt Demolition Schedule'
+
 function renderShell() {
   return render(
     <AppShell
       header={
         <header>
-          <h1>Schedule</h1>
+          <h1>{BRAND}</h1>
         </header>
       }
     >
@@ -21,7 +26,7 @@ describe('AppShell', () => {
   it('renders the header slot inside the sticky header container', () => {
     renderShell()
     const header = screen.getByRole('banner')
-    expect(header).toContainElement(screen.getByRole('heading', { name: 'Schedule' }))
+    expect(header).toContainElement(screen.getByRole('heading', { name: BRAND }))
     // Stickiness has no ARIA equivalent: the sticky classes are the behavior under test.
     const stickyContainer = header.parentElement
     expect(stickyContainer).toHaveClass('sticky', 'top-0', 'z-20')
@@ -36,7 +41,7 @@ describe('AppShell', () => {
     renderShell()
     const main = screen.getByRole('main')
     expect(main).not.toContainElement(screen.getByRole('banner'))
-    expect(main).not.toContainElement(screen.getByRole('heading', { name: 'Schedule' }))
+    expect(main).not.toContainElement(screen.getByRole('heading', { name: BRAND }))
   })
 
   it('renders the header container before main', () => {

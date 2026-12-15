@@ -28,21 +28,21 @@ export interface DialogProps {
 
 const OVERLAY_CLASS: Record<DialogVariant, string> = {
   // Prototype `.picker::backdrop`.
-  modal: 'bg-black/60 backdrop-blur-[3px]',
+  modal: 'bg-scrim backdrop-blur-[3px]',
   // Prototype `.backdrop` from 768px.
-  side: 'bg-black/30',
+  side: 'bg-scrim/50',
 }
 
 const CONTENT_CLASS: Record<DialogVariant, string> = {
   // Prototype `.picker`.
   modal: cx(
     'top-1/2 left-1/2 max-h-[82vh] w-[min(440px,92vw)] -translate-x-1/2 -translate-y-1/2',
-    'rounded-[18px] border border-border shadow-[0_24px_64px_rgba(0,0,0,0.6)]',
+    'rounded-[18px] border border-border shadow-[0_24px_64px_var(--color-shadow)]',
     'motion-safe:data-[state=closed]:animate-modal-out motion-safe:data-[state=open]:animate-modal-in',
   ),
   // Prototype `.detail` from 768px.
   side: cx(
-    'inset-y-0 right-0 w-[min(420px,92vw)] border-l border-border shadow-[-16px_0_48px_rgba(0,0,0,0.5)]',
+    'inset-y-0 right-0 w-[min(420px,92vw)] border-l border-border shadow-[-16px_0_48px_var(--color-shadow)]',
     'motion-safe:data-[state=closed]:animate-side-out motion-safe:data-[state=open]:animate-side-in',
   ),
 }
