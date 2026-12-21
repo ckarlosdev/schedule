@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { BIG_CREW, JOB_2402, crew, makeEntry } from '../../../test/scheduleData'
 import { JobCard, type JobCardVariant } from './JobCard'
 
-const VARIANTS: JobCardVariant[] = ['compact', 'full']
+const VARIANTS: JobCardVariant[] = ['compact', 'expanded', 'full']
 
 /**
  * The card's own button (number, start time, name), named by its content, which starts with the
@@ -197,6 +197,11 @@ describe('JobCard', () => {
       const { onSelect } = setup()
       await user.tab()
       expect(cardButton()).toHaveFocus()
+      if (variant === 'expanded') {
+        // The expanded card's address link comes between the card and the icon.
+        await user.tab()
+        expect(screen.getByRole('link', { name: COMMENT_JOB.address })).toHaveFocus()
+      }
       await user.tab()
       expect(commentButton()).toHaveFocus()
       await user.keyboard('{Enter}')
@@ -337,6 +342,208 @@ describe('JobCard', () => {
         render(<JobCard entry={JOB_2402} variant="compact" highlightEmployeeId={4} />)
         expect(JOB_2402.crew.map((member) => member.id)).toEqual(before)
       })
+    })
+  })
+
+  // schedule-browsing "Crew view on the phone day view", "All names" on (design.md Decisions 2 and 3).
+  describe('expanded variant (phone day view, "All names" on)', () => {
+    /** jsdom name of the card button: its own content only (see the full variant's note on spaces). */
+    const BUTTON_NAME = /^#2402\s*8:30 AM\s*Henderson Remodel$/
+    const MAPS_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(JOB_2402.address)}`
+
+    /** The card container: the button's parent, which also holds the address row and the crew. */
+    function expandedCard(): HTMLElement {
+      const card = cardButton().parentElement
+      if (!card) throw new Error('the expanded card has no container')
+      return card
+    }
+
+    function addressLink(address = JOB_2402.address): HTMLElement {
+      return screen.getByRole('link', { name: address })
+    }
+
+    function follows(first: Node, second: Node): boolean {
+      return Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING)
+    }
+
+    it('names the card button by its own content (number, start time, name), without address or crew', () => {
+      render(<JobCard entry={JOB_2402} variant="expanded" />)
+      const button = screen.getByRole('button', { name: BUTTON_NAME })
+      expect(button).not.toHaveAttribute('aria-label')
+      expect(button).not.toHaveAttribute('aria-labelledby')
+      expect(button).not.toHaveTextContent(JOB_2402.address)
+      for (const member of BIG_CREW) expect(button).not.toHaveTextContent(member.name)
+    })
+
+    it('Default view: the order is number and start time, name, address, then the crew', () => {
+      render(<JobCard entry={JOB_2402} variant="expanded" />)
+      const button = cardButton()
+      const number = within(button).getByText('#2402')
+      const time = within(button).getByText('8:30 AM')
+      const name = within(button).getByText('Henderson Remodel')
+      const link = addressLink()
+      const list = within(expandedCard()).getByRole('list')
+      expect(follows(number, time)).toBe(true)
+      expect(follows(time, name)).toBe(true)
+      expect(follows(name, link)).toBe(true)
+      expect(follows(link, list)).toBe(true)
+      // The address and the crew are siblings after the button, in the card: a button holds no link
+      // and no list.
+      expect(button).not.toContainElement(link)
+      expect(button).not.toContainElement(list)
+      expect(expandedCard()).toContainElement(link)
+      expect(list.parentElement).toBe(expandedCard())
+    })
+
+    it('Default view: every crew member\'s full name and title, in the given order (supervisors first), no "+N"', () => {
+      render(<JobCard entry={JOB_2402} variant="expanded" />)
+      const card = expandedCard()
+      const items = within(card).getAllByRole('listitem')
+      expect(items.map((item) => item.textContent)).toEqual([
+        'Austin BrandtForeman',
+        'Ben TranCarpenter',
+        'Cara MendezLaborer',
+        'Dan KimLaborer',
+        'Eva LopezLaborer',
+      ])
+      for (const member of BIG_CREW) expect(within(card).getByText(member.name)).toBeVisible()
+      expect(within(card).queryByText(/^\+\d+$/)).not.toBeInTheDocument()
+      expect(card).not.toHaveTextContent('Austin B.,')
+      expect(within(card).queryByText(/and \d+ more/)).not.toBeInTheDocument()
+    })
+
+    it('shows the supervisor\'s title in the supervisor tone, the others in the neutral tone', () => {
+      render(<JobCard entry={JOB_2402} variant="expanded" />)
+      const items = within(expandedCard()).getAllByRole('listitem')
+      expect(within(items[0]!).getByText('Foreman').closest('.rounded-full')).toHaveClass('bg-supervisor-soft')
+      expect(within(items[1]!).getByText('Carpenter').closest('.rounded-full')).toHaveClass('bg-surface-3')
+      expect(screen.queryByText('Sup')).not.toBeInTheDocument()
+    })
+
+    it('shows "—" for a crew member without a title (not in the catalog)', () => {
+      const entry = makeEntry({ id: 1, crew: [crew(12, 'Employee #12', { title: null })] })
+      render(<JobCard entry={entry} variant="expanded" />)
+      const item = within(expandedCard()).getByRole('listitem')
+      expect(item).toHaveTextContent(/^Employee #12—$/)
+    })
+
+    it('Address opens the map: the address is a Google Maps search link that opens in a new tab', () => {
+      render(<JobCard entry={JOB_2402} variant="expanded" />)
+      const link = addressLink()
+      expect(link).toHaveAttribute('href', MAPS_URL)
+      expect(new URL(link.getAttribute('href')!).searchParams.get('query')).toBe(JOB_2402.address)
+      expect(link).toHaveAttribute('target', '_blank')
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+      // The link sits above the card button's overlay (no ARIA equivalent: the class is the behavior).
+      expect(link.closest('.z-10')).not.toBeNull()
+      expect(expandedCard()).toContainElement(link.closest('.z-10') as HTMLElement)
+    })
+
+    it('Address opens the map: activating the address does not select the card (click and Enter)', async () => {
+      const user = userEvent.setup()
+      const onSelect = vi.fn()
+      // jsdom has no navigation: stop the link's default action, after checking it was the target.
+      const linkClicks = vi.fn((event: MouseEvent) => event.preventDefault())
+      document.addEventListener('click', linkClicks)
+      try {
+        render(<JobCard entry={JOB_2402} variant="expanded" onSelect={onSelect} />)
+        const link = addressLink()
+        await user.click(link)
+        link.focus()
+        await user.keyboard('{Enter}')
+
+        expect(linkClicks).toHaveBeenCalledTimes(2)
+        for (const [event] of linkClicks.mock.calls) expect(event.target).toBe(link)
+        expect(onSelect).not.toHaveBeenCalled()
+      } finally {
+        document.removeEventListener('click', linkClicks)
+      }
+    })
+
+    it('Card opens the detail: activating the card button calls onSelect with the entry id', async () => {
+      const user = userEvent.setup()
+      const onSelect = vi.fn()
+      render(<JobCard entry={JOB_2402} variant="expanded" onSelect={onSelect} />)
+      await user.click(within(cardButton()).getByText('Henderson Remodel'))
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith(101)
+    })
+
+    it('Card opens the detail: the card button keeps aria-current, not the link or the container', () => {
+      render(<JobCard entry={COMMENT_JOB} variant="expanded" selected />)
+      expect(cardButton()).toHaveAttribute('aria-current', 'true')
+      expect(expandedCard()).not.toHaveAttribute('aria-current')
+      expect(addressLink()).not.toHaveAttribute('aria-current')
+    })
+
+    it('the card button, the address link and the comment icon are the only controls, all siblings', () => {
+      render(<JobCard entry={COMMENT_JOB} variant="expanded" />)
+      const button = cardButton()
+      const comment = commentButton()!
+      expect(screen.getAllByRole('button')).toEqual([button, comment])
+      expect(screen.getAllByRole('link')).toEqual([addressLink()])
+      expect(within(button).queryByRole('link')).not.toBeInTheDocument()
+      expect(within(button).queryByRole('button')).not.toBeInTheDocument()
+      expect(expandedCard()).toContainElement(comment)
+    })
+
+    it.each([
+      ['empty', ''],
+      ['whitespace-only', '  \t '],
+    ])('Job without address or crew: an %s address shows no address row', (_, address) => {
+      render(<JobCard entry={{ ...JOB_2402, address }} variant="expanded" />)
+      expect(screen.queryByRole('link')).not.toBeInTheDocument()
+      const card = expandedCard()
+      // The crew list follows the button directly.
+      expect(cardButton().nextElementSibling).toBe(within(card).getByRole('list'))
+      expect(within(card).getAllByRole('listitem')).toHaveLength(5)
+    })
+
+    it('Job without address or crew: an empty crew shows "No crew assigned", outside the button', () => {
+      render(<JobCard entry={{ ...JOB_2402, crew: [] }} variant="expanded" />)
+      const card = expandedCard()
+      expect(within(card).getByText('No crew assigned')).toBeVisible()
+      expect(within(card).queryByRole('list')).not.toBeInTheDocument()
+      expect(within(cardButton()).queryByText('No crew assigned')).not.toBeInTheDocument()
+      // The address still shows, before it.
+      expect(follows(addressLink(), within(card).getByText('No crew assigned'))).toBe(true)
+    })
+
+    it('Job without address or crew: no address row and "No crew assigned"', () => {
+      render(<JobCard entry={makeEntry({ id: 1, address: '', crew: [] })} variant="expanded" />)
+      const card = expandedCard()
+      expect(screen.queryByRole('link')).not.toBeInTheDocument()
+      expect(within(card).getByText('No crew assigned')).toBeVisible()
+      expect(cardButton().nextElementSibling).toBe(within(card).getByText('No crew assigned'))
+    })
+
+    it('Highlighted employee in all names: highlighted in place with " (you)", without reordering', () => {
+      const { container } = render(<JobCard entry={JOB_2402} variant="expanded" highlightEmployeeId={4} />)
+      const items = within(expandedCard()).getAllByRole('listitem')
+      expect(items.map((item) => item.textContent)).toEqual([
+        'Austin BrandtForeman',
+        'Ben TranCarpenter',
+        'Cara MendezLaborer',
+        'Dan Kim (you)Laborer',
+        'Eva LopezLaborer',
+      ])
+      expect(within(items[3]!).getByText(/\(you\)/)).toHaveClass('sr-only')
+      expect(within(items[3]!).getByText('Dan Kim').closest('.text-me-highlight')).not.toBeNull()
+      expect(container.querySelectorAll('.text-me-highlight')).toHaveLength(1)
+      expect(screen.getAllByText(/\(you\)/)).toHaveLength(1)
+    })
+
+    it('highlights in place without " (you)" when highlightIsSelf is false', () => {
+      render(<JobCard entry={JOB_2402} variant="expanded" highlightEmployeeId={4} highlightIsSelf={false} />)
+      const items = within(expandedCard()).getAllByRole('listitem')
+      expect(items[3]).toHaveTextContent(/^Dan KimLaborer$/)
+      expect(within(items[3]!).getByText('Dan Kim').closest('.text-me-highlight')).not.toBeNull()
+      expect(screen.queryByText(/\(you\)/)).not.toBeInTheDocument()
+    })
+
+    it('highlights nothing when the employee is not in the crew', () => {
+      const { container } = render(<JobCard entry={JOB_2402} variant="expanded" highlightEmployeeId={42} />)
+      expect(screen.queryByText(/\(you\)/)).not.toBeInTheDocument()
+      expect(container.querySelector('.text-me-highlight')).not.toBeInTheDocument()
     })
   })
 

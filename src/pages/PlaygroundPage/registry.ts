@@ -20,6 +20,7 @@ import {
   SkeletonDemo,
   SpinnerDemo,
   SurfaceDemo,
+  SwitchDemo,
   TextDemo,
 } from './AtomDemos'
 import { AppShellDemo, DrillDownLayoutDemo, SplitPanelLayoutDemo } from './LayoutDemos'
@@ -96,6 +97,12 @@ const atoms: DemoLevel = {
       note: 'No prototype rule (Radix Popover, modal). Check at 375px: stays on screen, long text scrolls, outside tap and Escape close it.',
       Component: PopoverDemo,
     },
+    {
+      id: 'switch',
+      title: 'Switch',
+      note: 'No prototype rule ("All names" on the phone day view). Check at 375px: both states read clearly, Space and Enter toggle it.',
+      Component: SwitchDemo,
+    },
   ],
 }
 
@@ -145,7 +152,7 @@ const molecules: DemoLevel = {
     {
       id: 'crew-member',
       title: 'CrewMember',
-      note: 'Prototype .crew-member (detail) / .crew-list li (compact)',
+      note: 'Prototype .crew-member (detail) / .crew-list li (compact); row has no prototype rule (expanded JobCard). Check row at 375px: long name and title share one line.',
       Component: CrewMemberDemo,
     },
     {

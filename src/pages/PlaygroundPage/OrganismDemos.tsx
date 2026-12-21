@@ -25,7 +25,7 @@ import {
   type IsoDate,
 } from '../../lib/dates'
 import { filterByEmployee } from '../../lib/filters'
-import { UNPUBLISHED_DAY_MESSAGE, type Day, type JobEntry, type Mode } from '../../lib/schedule'
+import { UNPUBLISHED_DAY_MESSAGE, type CrewView, type Day, type JobEntry, type Mode } from '../../lib/schedule'
 import { FIXTURE_REFS, UNKNOWN_EMPLOYEE_ID, fixture } from '../../mocks/fixture'
 import { Readout, Variant } from './DemoParts'
 
@@ -148,6 +148,14 @@ export function JobCardDemo() {
     SPECIAL.noCrew,
     SPECIAL.unknownJob,
   ].filter(isNewEntry)
+  const expanded = [
+    SPECIAL.mariaJob,
+    SPECIAL.longComment,
+    SPECIAL.emptyAddress,
+    SPECIAL.noCrew,
+    SPECIAL.bigCrew,
+    SPECIAL.unknownJob,
+  ].filter(isNewEntry)
   const full = [
     SPECIAL.mariaJob,
     SPECIAL.longComment,
@@ -161,7 +169,8 @@ export function JobCardDemo() {
     <>
       <Readout>
         last onSelect: {selected ?? 'none'} (the selected card gets the accent border). Highlighted employee: Maria
-        Lopez. Cards with a comment show the red comment icon top right: it opens the comment, not the card.
+        Lopez. Cards with a comment show the red comment icon top right: it opens the comment, not the card. On
+        expanded cards the address opens Google Maps in a new tab without selecting the card.
       </Readout>
       <Variant label="variant=compact (phone day view, 360px): Maria's job (comment), long multi-line comment, no comment, big crew with Maria last (she moves first), big crew (+N), no crew, unknown job">
         <div className="flex w-full max-w-[360px] flex-col gap-2.5">
@@ -170,6 +179,20 @@ export function JobCardDemo() {
               key={entry.id}
               entry={entry}
               variant="compact"
+              selected={entry.id === selected}
+              highlightEmployeeId={MARIA}
+              onSelect={setSelected}
+            />
+          ))}
+        </div>
+      </Variant>
+      <Variant label="variant=expanded (phone day view with All names on, 360px): Maria's job (comment, highlighted in place), long multi-line comment, no address (no address row), no crew, big crew, unknown job">
+        <div className="flex w-full max-w-[360px] flex-col gap-2.5">
+          {expanded.map((entry) => (
+            <JobCard
+              key={entry.id}
+              entry={entry}
+              variant="expanded"
               selected={entry.id === selected}
               highlightEmployeeId={MARIA}
               onSelect={setSelected}
@@ -404,6 +427,7 @@ export function DayAgendaDemo() {
   const [myWeek, setMyWeek] = useState(false)
   const [selected, setSelected] = useState<number | null>(null)
   const [lastAction, setLastAction] = useState('none')
+  const [crewView, setCrewView] = useState<CrewView>('all')
   const day = useMemo(() => {
     const week = weekOf(weekStartOf(date))
     const shown = myWeek ? filterByEmployee(week, MARIA) : week
@@ -428,7 +452,7 @@ export function DayAgendaDemo() {
         <Button onClick={() => setDate(UNPUBLISHED_DATE)}>Unpublished day (next Thursday)</Button>
       </div>
       <Readout>
-        date: {date} | selected entry: {selected ?? 'none'} | last action: {lastAction}
+        date: {date} | crew view: {crewView} | selected entry: {selected ?? 'none'} | last action: {lastAction}
       </Readout>
       <PhoneFrame>
         {day ? (
@@ -441,6 +465,11 @@ export function DayAgendaDemo() {
             onSelectEntry={(entryId) => {
               setSelected(entryId)
               setLastAction(`select entry ${entryId}`)
+            }}
+            crewView={crewView}
+            onCrewViewChange={(view) => {
+              setCrewView(view)
+              setLastAction(`crew view ${view}`)
             }}
             onPrevious={() => step(-1, 'previous')}
             onNext={() => step(1, 'next')}

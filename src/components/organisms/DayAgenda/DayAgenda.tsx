@@ -2,12 +2,13 @@ import { useId, type Ref } from 'react'
 import { useSwipeable } from 'react-swipeable'
 import { Badge } from '../../atoms/Badge'
 import { cx } from '../../atoms/internal/cx'
+import { Switch } from '../../atoms/Switch'
 import { Text } from '../../atoms/Text'
 import { EmptyState } from '../../molecules/EmptyState'
 import { AbsenceList } from '../AbsenceList'
 import { JobCard } from '../JobCard'
 import { formatFullDate, type IsoDate } from '../../../lib/dates'
-import { UNPUBLISHED_DAY_MESSAGE, type Day } from '../../../lib/schedule'
+import { UNPUBLISHED_DAY_MESSAGE, type CrewView, type Day } from '../../../lib/schedule'
 
 export interface DayAgendaProps {
   day: Day
@@ -35,6 +36,16 @@ export interface DayAgendaProps {
   selectedEntryId?: number | null
   /** Called with the entry ID when a job card is activated. */
   onSelectEntry: (entryId: number) => void
+  /**
+   * The cards' crew view (design.md Decision 4): `all` shows `expanded` cards (address and every crew
+   * member's name and title), `summary` shows `compact` cards (one-line crew summary). Default `all`.
+   */
+  crewView?: CrewView
+  /**
+   * Called by the "All names" switch with the new view. The switch is shown on published days only,
+   * and only when this callback is given, so it never renders without an effect.
+   */
+  onCrewViewChange?: (view: CrewView) => void
   /** Swipe right (the previous-day button lives in the app header). */
   onPrevious: () => void
   /** Swipe left (the next-day button lives in the app header). */
@@ -49,14 +60,19 @@ export interface DayAgendaProps {
 }
 
 /**
- * Phone day view (prototype `.agenda`): a summary line, a compact `JobCard` per job (or the empty
- * message) and the day's absences. The date and the navigation controls are in the app header
+ * Phone day view (prototype `.agenda`): a summary line, a `JobCard` per job (or the empty message)
+ * and the day's absences. The date and the navigation controls are in the app header
  * (change quieter-start-and-day-nav, design.md Decision 4), so the summary line is the day heading:
  * a visually hidden full date ("Monday, December 21, 2026"), the "Today" badge when it applies and
  * the job count ("3 jobs") on published days. A horizontal touch swipe changes the day; it needs at
  * least 50px, ignores the mouse and never blocks vertical scrolling. An unpublished day shows only
  * the unpublished notice, without the job count (change brand-light-theme-published-days, design.md
  * Decision 3); the swipe works as on any other day.
+ *
+ * On published days the summary line is a row: the heading on the left and the "All names" switch
+ * on the right (change day-view-all-names-and-comments, design.md Decision 4). The switch sits
+ * outside the `h2`, so the heading's accessible name does not change. `crewView` picks the
+ * `expanded` (`all`) or `compact` (`summary`) card variant.
  */
 export function DayAgenda({
   day,
@@ -67,6 +83,8 @@ export function DayAgenda({
   highlightIsSelf = true,
   selectedEntryId = null,
   onSelectEntry,
+  crewView = 'all',
+  onCrewViewChange,
   onPrevious,
   onNext,
   headingRef,
@@ -88,6 +106,9 @@ export function DayAgenda({
   // Whether the summary line shows anything besides the hidden date (not on an unpublished day
   // that is not today).
   const hasSummary = isToday || isPublished
+  // The "All names" switch: published days only, and only with a handler to call.
+  const changeCrewView = isPublished ? onCrewViewChange : undefined
+  const cardVariant = crewView === 'all' ? 'expanded' : 'compact'
 
   return (
     <section {...swipeHandlers} aria-labelledby={headingId} className={className}>
@@ -96,31 +117,40 @@ export function DayAgenda({
        * their own text nodes, so the accessible name reads "Monday, December 21, 2026 Today 3 jobs"
        * (a space inside the sr-only span may be trimmed); the flex gap spaces them on screen and the
        * dot is decorative. The global :focus-visible ring (accent outline) shows when focus arrives
-       * by keyboard.
+       * by keyboard. The "All names" switch follows the heading in the same row, outside it.
        */}
-      <Text
-        variant="muted"
-        as="h2"
-        id={headingId}
-        ref={headingRef}
-        tabIndex={-1}
-        className={cx('flex items-center gap-1.5 rounded-sm font-semibold', hasSummary && 'mb-3.5')}
-      >
-        <span className="sr-only">{formatFullDate(day.date)}</span>
-        {isToday && (
-          <>
-            {' '}
-            <Badge tone="today">Today</Badge>
-          </>
+      <div className={cx('flex items-center justify-between gap-2', hasSummary && 'mb-3.5')}>
+        <Text
+          variant="muted"
+          as="h2"
+          id={headingId}
+          ref={headingRef}
+          tabIndex={-1}
+          className="flex min-w-0 flex-1 items-center gap-1.5 rounded-sm font-semibold"
+        >
+          <span className="sr-only">{formatFullDate(day.date)}</span>
+          {isToday && (
+            <>
+              {' '}
+              <Badge tone="today">Today</Badge>
+            </>
+          )}
+          {isToday && isPublished && <span aria-hidden="true">·</span>}
+          {isPublished && (
+            <>
+              {' '}
+              <span>{`${jobCount} ${jobCount === 1 ? 'job' : 'jobs'}`}</span>
+            </>
+          )}
+        </Text>
+        {changeCrewView && (
+          <Switch
+            label="All names"
+            checked={crewView === 'all'}
+            onCheckedChange={(on) => changeCrewView(on ? 'all' : 'summary')}
+          />
         )}
-        {isToday && isPublished && <span aria-hidden="true">·</span>}
-        {isPublished && (
-          <>
-            {' '}
-            <span>{`${jobCount} ${jobCount === 1 ? 'job' : 'jobs'}`}</span>
-          </>
-        )}
-      </Text>
+      </div>
 
       {!isPublished ? (
         <EmptyState icon="clock" message={UNPUBLISHED_DAY_MESSAGE} />
@@ -133,7 +163,7 @@ export function DayAgenda({
                 <li key={entry.id}>
                   <JobCard
                     entry={entry}
-                    variant="compact"
+                    variant={cardVariant}
                     selected={selectedEntryId !== null && entry.id === selectedEntryId}
                     highlightEmployeeId={highlightEmployeeId}
                     highlightIsSelf={highlightIsSelf}

@@ -1,9 +1,17 @@
 import { createRef } from 'react'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { UNPUBLISHED_DAY_MESSAGE, type Day } from '../../../lib/schedule'
-import { JOB_2402, MONDAY, MONDAY_ABSENCES, makeDay, makeUnpublishedDay } from '../../../test/scheduleData'
+import {
+  JOB_2402,
+  JOB_2415,
+  MONDAY,
+  MONDAY_ABSENCES,
+  makeDay,
+  makeEntry,
+  makeUnpublishedDay,
+} from '../../../test/scheduleData'
 import { Icon } from '../../atoms/Icon'
 import { swipe } from '../../../test/swipe'
 import { DayAgenda, type DayAgendaProps } from './DayAgenda'
@@ -21,14 +29,27 @@ function setup(props: Partial<DayAgendaProps> = {}) {
 }
 
 /**
- * The compact job cards' own buttons, in order. A card with a comment also holds a "Show comment"
- * button (change day-view-all-names-and-comments, design.md Decision 8); the card button's name
- * starts with the job number.
+ * The job list's own items, in order (not the crew list items nested in `expanded` cards).
+ */
+function jobItems(): HTMLElement[] {
+  const list = screen.getByRole('list', { name: 'Jobs' })
+  return within(list)
+    .getAllByRole('listitem')
+    .filter((item) => item.parentElement === list)
+}
+
+/**
+ * The job cards' own buttons, in order. A card with a comment also holds a "Show comment" button
+ * (change day-view-all-names-and-comments, design.md Decision 8); the card button's name starts with
+ * the job number.
  */
 function cards(): HTMLElement[] {
-  return within(screen.getByRole('list', { name: 'Jobs' }))
-    .getAllByRole('listitem')
-    .map((item) => within(item).getByRole('button', { name: /^#/ }))
+  return jobItems().map((item) => within(item).getByRole('button', { name: /^#/ }))
+}
+
+/** The "All names" switch, if shown. */
+function crewSwitch(): HTMLElement | null {
+  return screen.queryByRole('switch', { name: 'All names' })
 }
 
 /** The "Show comment" button inside the job list item of `card`, if any. */
@@ -118,15 +139,43 @@ describe('DayAgenda', () => {
       expect(screen.getAllByRole('button')).toEqual([first, commentOf(first!), second])
     })
 
+    it('the "All names" switch is not a navigation control: with it, the buttons are still only the cards and their icons', () => {
+      setup({ onCrewViewChange: vi.fn() })
+      const [first, second] = cards()
+      expect(screen.getAllByRole('button')).toEqual([first, commentOf(first!), second])
+      expect(screen.getAllByRole('switch')).toEqual([crewSwitch()])
+    })
+
     it('an unpublished day has no buttons at all', () => {
-      setup({ day: makeUnpublishedDay('2026-12-03') })
+      setup({ day: makeUnpublishedDay('2026-12-03'), onCrewViewChange: vi.fn() })
       expect(screen.queryAllByRole('button')).toHaveLength(0)
+      expect(screen.queryAllByRole('switch')).toHaveLength(0)
     })
   })
 
   describe('Opening a day', () => {
-    it('lists each job as a compact card with number, name, start time and crew names', () => {
+    it('lists each job with number, name, start time and every crew member\'s full name (default: all names)', () => {
       setup()
+      const [first, second] = cards()
+      expect(cards()).toHaveLength(2)
+      const [firstItem, secondItem] = jobItems()
+
+      expect(within(first!).getByText('#2402')).toBeInTheDocument()
+      expect(within(first!).getByText('Henderson Remodel')).toBeInTheDocument()
+      expect(within(first!).getByText('8:30 AM')).toBeInTheDocument()
+      for (const name of ['Austin Brandt', 'Ben Tran', 'Cara Mendez', 'Dan Kim', 'Eva Lopez']) {
+        expect(within(firstItem!).getByText(name)).toBeInTheDocument()
+      }
+
+      expect(within(second!).getByText('#2415')).toBeInTheDocument()
+      expect(within(second!).getByText('Lakeside Deck')).toBeInTheDocument()
+      expect(within(second!).getByText('1:00 PM')).toBeInTheDocument()
+      expect(within(secondItem!).getByText('Frank Ortiz')).toBeInTheDocument()
+      expect(within(secondItem!).getByText('Gina Park')).toBeInTheDocument()
+    })
+
+    it('with crewView="summary", lists each job with number, name, start time and the crew summary', () => {
+      setup({ crewView: 'summary' })
       const [first, second] = cards()
       expect(cards()).toHaveLength(2)
 
@@ -141,8 +190,8 @@ describe('DayAgenda', () => {
       expect(within(second!).getByText('Frank O., Gina P.')).toBeInTheDocument()
     })
 
-    it('Large crew on a card: shows "+N" for the rest of the crew', () => {
-      setup()
+    it('Large crew on a card: with "All names" off (summary), shows "+N" for the rest of the crew', () => {
+      setup({ crewView: 'summary' })
       expect(within(cards()[0]!).getByText('+2')).toBeInTheDocument()
     })
 
@@ -215,6 +264,151 @@ describe('DayAgenda', () => {
     })
   })
 
+  // schedule-browsing "Crew view on the phone day view" (design.md Decision 4).
+  describe('Crew view: the "All names" switch', () => {
+    function setupWithSwitch(props: Partial<DayAgendaProps> = {}) {
+      const onCrewViewChange = vi.fn()
+      return { onCrewViewChange, ...setup({ onCrewViewChange, ...props }) }
+    }
+
+    it('Default view: on a published day the switch is shown, named "All names", and on by default', () => {
+      setupWithSwitch()
+      const control = crewSwitch()
+      expect(control).toBeInTheDocument()
+      expect(control).toHaveAttribute('aria-checked', 'true')
+    })
+
+    it('is off when crewView is "summary"', () => {
+      setupWithSwitch({ crewView: 'summary' })
+      expect(crewSwitch()).toHaveAttribute('aria-checked', 'false')
+    })
+
+    it('is shown on a published day without jobs', () => {
+      setupWithSwitch({ day: makeDay('2026-12-04') })
+      expect(crewSwitch()).toBeInTheDocument()
+    })
+
+    it('Unpublished day: the switch is not shown, even with onCrewViewChange (today or not)', () => {
+      const day = makeUnpublishedDay('2026-12-03')
+      setupWithSwitch({ day })
+      expect(crewSwitch()).not.toBeInTheDocument()
+      expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+      cleanup()
+      setupWithSwitch({ day, today: '2026-12-03' })
+      expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+    })
+
+    it('is not rendered without onCrewViewChange, even on a published day', () => {
+      setup()
+      expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+      cleanup()
+      setup({ crewView: 'summary' })
+      expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+    })
+
+    it('sits outside the heading, in the same row: the heading\'s accessible name is unchanged', () => {
+      setupWithSwitch()
+      const heading = screen.getByRole('heading', { level: 2 })
+      const control = crewSwitch()!
+      expect(heading).toHaveAccessibleName('Monday, November 30, 2026 Today 2 jobs')
+      expect(screen.getByRole('region')).toHaveAccessibleName('Monday, November 30, 2026 Today 2 jobs')
+      expect(heading).not.toContainElement(control)
+      expect(heading.parentElement).toContainElement(control)
+      expect(heading.compareDocumentPosition(control) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      // Before the job list.
+      expect(
+        control.compareDocumentPosition(screen.getByRole('list', { name: 'Jobs' })) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+    })
+
+    it('the heading\'s accessible name is unchanged on another day and with the switch off', () => {
+      setupWithSwitch({ today: '2026-12-02', crewView: 'summary' })
+      expect(screen.getByRole('heading', { level: 2 })).toHaveAccessibleName('Monday, November 30, 2026 2 jobs')
+    })
+
+    it('Summary view: turning the switch off calls onCrewViewChange("summary")', async () => {
+      const { user, onCrewViewChange } = setupWithSwitch()
+      await user.click(crewSwitch()!)
+      expect(onCrewViewChange).toHaveBeenCalledExactlyOnceWith('summary')
+    })
+
+    it('turning the switch on calls onCrewViewChange("all")', async () => {
+      const { user, onCrewViewChange } = setupWithSwitch({ crewView: 'summary' })
+      await user.click(crewSwitch()!)
+      expect(onCrewViewChange).toHaveBeenCalledExactlyOnceWith('all')
+    })
+
+    it('toggles from the keyboard (Space) without selecting a job or changing the day', async () => {
+      const { user, onCrewViewChange, onSelectEntry, onNext, onPrevious } = setupWithSwitch()
+      crewSwitch()!.focus()
+      await user.keyboard(' ')
+      expect(onCrewViewChange).toHaveBeenCalledExactlyOnceWith('summary')
+      expect(onSelectEntry).not.toHaveBeenCalled()
+      expect(onNext).not.toHaveBeenCalled()
+      expect(onPrevious).not.toHaveBeenCalled()
+    })
+
+    it('Default view: with crewView "all" (the default), each card shows the address under the name and every crew member\'s full name and title', () => {
+      setupWithSwitch()
+      const [first, second] = jobItems()
+      const firstLink = within(first!).getByRole('link', { name: JOB_2402.address })
+      expect(within(second!).getByRole('link', { name: JOB_2415.address })).toBeInTheDocument()
+      expect(cards()[0]!.compareDocumentPosition(firstLink) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(within(first!).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+        'Austin BrandtForeman',
+        'Ben TranCarpenter',
+        'Cara MendezLaborer',
+        'Dan KimLaborer',
+        'Eva LopezLaborer',
+      ])
+      expect(within(second!).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+        'Frank OrtizForeman',
+        'Gina ParkLaborer',
+      ])
+      expect(screen.queryByText(/^\+\d+$/)).not.toBeInTheDocument()
+      expect(screen.queryByText('Austin B., Ben T., Cara M.')).not.toBeInTheDocument()
+    })
+
+    it('Summary view: with crewView "summary", each card shows the first names and "+N", and no address', () => {
+      setupWithSwitch({ crewView: 'summary' })
+      const [first, second] = cards()
+      expect(within(first!).getByText('Austin B., Ben T., Cara M.')).toBeInTheDocument()
+      expect(within(first!).getByText('+2')).toBeInTheDocument()
+      expect(within(second!).getByText('Frank O., Gina P.')).toBeInTheDocument()
+      expect(screen.queryByRole('link')).not.toBeInTheDocument()
+      expect(screen.queryByText(JOB_2402.address)).not.toBeInTheDocument()
+      expect(screen.queryByText(JOB_2415.address)).not.toBeInTheDocument()
+      // No crew lists inside the job items: the summary is plain text.
+      for (const item of jobItems()) expect(within(item).queryByRole('list')).not.toBeInTheDocument()
+    })
+
+    it.each(['all', 'summary'] as const)('Card opens the detail (crewView "%s"): activating a card calls onSelectEntry', async (crewView) => {
+      const { user, onSelectEntry } = setupWithSwitch({ crewView })
+      await user.click(cards()[1]!)
+      expect(onSelectEntry).toHaveBeenCalledExactlyOnceWith(102)
+    })
+
+    it('Address opens the map: activating a card\'s address does not select the job', async () => {
+      const preventNavigation = (event: MouseEvent) => event.preventDefault()
+      document.addEventListener('click', preventNavigation)
+      try {
+        const { user, onSelectEntry } = setupWithSwitch()
+        await user.click(screen.getByRole('link', { name: JOB_2402.address }))
+        expect(onSelectEntry).not.toHaveBeenCalled()
+      } finally {
+        document.removeEventListener('click', preventNavigation)
+      }
+    })
+
+    it('Job without address or crew: its card shows no address row and "No crew assigned"', () => {
+      const bare = makeEntry({ id: 300, number: '2500', address: '', crew: [] })
+      setupWithSwitch({ day: makeDay('2026-11-30', [bare]) })
+      const [item] = jobItems()
+      expect(within(item!).queryByRole('link')).not.toBeInTheDocument()
+      expect(within(item!).getByText('No crew assigned')).toBeInTheDocument()
+    })
+  })
+
   describe('empty day', () => {
     it('shows "No jobs" and no job list', () => {
       setup({ day: makeDay('2026-11-29') })
@@ -262,10 +456,26 @@ describe('DayAgenda', () => {
 
   // my-schedule: Highlight the chosen employee, in the cards and in the absences.
   describe('chosen employee', () => {
-    it('moves the chosen employee to the front of the card crew, highlighted', () => {
-      setup({ highlightEmployeeId: 4 })
+    it('summary: moves the chosen employee to the front of the card crew, highlighted', () => {
+      setup({ highlightEmployeeId: 4, crewView: 'summary' })
       expect(cards()[0]).toHaveTextContent('Dan K. (you), Austin B., Ben T. +2')
       expect(cards()[1]).not.toHaveTextContent('(you)')
+    })
+
+    it('Highlighted employee in all names: highlighted in place in the crew list, marked "(you)"', () => {
+      setup({ highlightEmployeeId: 4 })
+      const [first, second] = jobItems()
+      const crew = within(first!).getAllByRole('listitem')
+      expect(crew.map((item) => item.textContent)).toEqual([
+        'Austin BrandtForeman',
+        'Ben TranCarpenter',
+        'Cara MendezLaborer',
+        'Dan Kim (you)Laborer',
+        'Eva LopezLaborer',
+      ])
+      expect(within(crew[3]!).getByText(/\(you\)/)).toHaveClass('sr-only')
+      expect(within(crew[3]!).getByText('Dan Kim').closest('.text-me-highlight')).not.toBeNull()
+      expect(second).not.toHaveTextContent('(you)')
     })
 
     it('highlights the chosen employee in the absences', () => {
@@ -276,10 +486,18 @@ describe('DayAgenda', () => {
     })
 
     // Employee filter for someone else: highlighted, but not "you".
-    it('forwards highlightIsSelf={false} to the cards: highlighted first, no " (you)"', () => {
-      setup({ highlightEmployeeId: 4, highlightIsSelf: false })
+    it('summary: forwards highlightIsSelf={false} to the cards: highlighted first, no " (you)"', () => {
+      setup({ highlightEmployeeId: 4, highlightIsSelf: false, crewView: 'summary' })
       expect(cards()[0]).toHaveTextContent('Dan K., Austin B., Ben T. +2')
       expect(within(cards()[0]!).getByText('Dan K.')).toHaveClass('text-me-highlight')
+      expect(screen.queryByText(/\(you\)/)).not.toBeInTheDocument()
+    })
+
+    it('all names: forwards highlightIsSelf={false} to the cards: highlighted in place, no " (you)"', () => {
+      setup({ highlightEmployeeId: 4, highlightIsSelf: false })
+      const crew = within(jobItems()[0]!).getAllByRole('listitem')
+      expect(crew[3]).toHaveTextContent(/^Dan KimLaborer$/)
+      expect(within(crew[3]!).getByText('Dan Kim').closest('.text-me-highlight')).not.toBeNull()
       expect(screen.queryByText(/\(you\)/)).not.toBeInTheDocument()
     })
 

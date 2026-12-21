@@ -22,6 +22,7 @@ import { Sheet } from '../../components/atoms/Sheet'
 import { Skeleton } from '../../components/atoms/Skeleton'
 import { Spinner } from '../../components/atoms/Spinner'
 import { Surface } from '../../components/atoms/Surface'
+import { Switch } from '../../components/atoms/Switch'
 import { Text } from '../../components/atoms/Text'
 import { PlaceholderText, Readout, Variant } from './DemoParts'
 
@@ -445,6 +446,45 @@ export function PopoverDemo() {
           >
             <p className="m-0 whitespace-pre-line">{POPOVER_LONG}</p>
           </Popover>
+        </div>
+      </Variant>
+    </>
+  )
+}
+
+export function SwitchDemo() {
+  const [allNames, setAllNames] = useState(true)
+  const [other, setOther] = useState(false)
+  const [toggles, setToggles] = useState(0)
+  return (
+    <>
+      <Readout>
+        "All names": {allNames ? 'on' : 'off'} | second switch: {other ? 'on' : 'off'} | toggles: {toggles}. Tab to a
+        switch, then Space or Enter toggles it.
+      </Readout>
+      <Variant label="on (starts on), in a summary line like the day view's">
+        <div className="flex w-full max-w-[313px] items-center justify-between gap-2 rounded-lg border border-dashed border-border px-2 py-1 text-[13px] font-semibold text-muted">
+          <span>3 jobs</span>
+          <Switch
+            label="All names"
+            checked={allNames}
+            onCheckedChange={(checked) => {
+              setAllNames(checked)
+              setToggles((count) => count + 1)
+            }}
+          />
+        </div>
+      </Variant>
+      <Variant label="off (starts off), on white">
+        <div className="rounded-lg bg-surface px-3 py-3">
+          <Switch
+            label="All names"
+            checked={other}
+            onCheckedChange={(checked) => {
+              setOther(checked)
+              setToggles((count) => count + 1)
+            }}
+          />
         </div>
       </Variant>
     </>

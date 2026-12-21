@@ -247,6 +247,39 @@ export function CrewMemberDemo() {
           </li>
         </ul>
       </Variant>
+      <Variant label="variant=row (expanded JobCard crew list, 313px: the card's inner width at 375px): supervisor, normal, empty title (—), highlighted (you), very long name and title (both end in …)">
+        {/* The dashed outline marks the 313px content width; it is not part of the component. */}
+        <ul className="m-0 flex w-full max-w-[313px] list-none flex-col gap-1 p-0 outline-1 outline-offset-4 outline-border outline-dashed">
+          <li>
+            <CrewMember variant="row" name="Ana Rodriguez" title="Supervisor" isSupervisor />
+          </li>
+          <li>
+            <CrewMember variant="row" name="Ben Torres" title="Carpenter" isSupervisor={false} />
+          </li>
+          <li>
+            <CrewMember variant="row" name="Diego Silva" title="   " isSupervisor={false} />
+          </li>
+          <li>
+            <CrewMember variant="row" name="Carla Mendez" title="Laborer" isSupervisor={false} highlighted />
+          </li>
+          <li>
+            <CrewMember
+              variant="row"
+              name="Maximiliano Bartholomew Fitzgerald-Montgomery"
+              title="Senior Finish Carpentry and Cabinet Installation Lead"
+              isSupervisor={false}
+            />
+          </li>
+          <li>
+            <CrewMember
+              variant="row"
+              name="Alexandria Konstantinopoulou-Vanderberg"
+              title="Short"
+              isSupervisor
+            />
+          </li>
+        </ul>
+      </Variant>
     </>
   )
 }
