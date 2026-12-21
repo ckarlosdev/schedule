@@ -17,6 +17,7 @@ export type IconName =
   | 'inbox'
   | 'search'
   | 'alert'
+  | 'comment'
 
 /** The prototype's `svg` rule: 24-unit grid, no fill, 2px round strokes in the current color. */
 export const SVG_ATTRS = {
@@ -73,6 +74,13 @@ export const ICON_PATHS: Record<IconName, ReactNode> = {
     <>
       <circle cx="12" cy="12" r="9" />
       <path d="M12 7.5v5.5M12 16.5h.01" />
+    </>
+  ),
+  // Speech bubble with two text lines (not in the prototype; same 24-unit stroke style).
+  comment: (
+    <>
+      <path d="M20.5 15a2 2 0 0 1-2 2H8l-4.5 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z" />
+      <path d="M8 8.5h8M8 12.5h5" />
     </>
   ),
 }

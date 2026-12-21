@@ -132,21 +132,38 @@ function MyWeekToggle({ checked, onChange }: { checked: boolean; onChange: (chec
 // Demos
 // ---------------------------------------------------------------------------------------------
 
+/** Array filter for demo lists: drops missing fixture cases and repeats (one case can cover two). */
+function isNewEntry(entry: JobEntry | undefined, index: number, all: (JobEntry | undefined)[]): entry is JobEntry {
+  return entry !== undefined && all.findIndex((other) => other?.id === entry.id) === index
+}
+
 export function JobCardDemo() {
   const [selected, setSelected] = useState<number | null>(null)
-  const compact = [SPECIAL.mariaJob, MARIA_IN_BIG_CREW, SPECIAL.bigCrew, SPECIAL.noCrew, SPECIAL.unknownJob].filter(
-    (entry): entry is JobEntry => entry !== undefined,
-  )
-  const full = [SPECIAL.mariaJob, SPECIAL.bigCrew, SPECIAL.noCrew, SPECIAL.unknownJob, SPECIAL.unknownEmployee].filter(
-    (entry): entry is JobEntry => entry !== undefined,
-  )
+  const compact = [
+    SPECIAL.mariaJob,
+    SPECIAL.longComment,
+    SPECIAL.emptyComment,
+    MARIA_IN_BIG_CREW,
+    SPECIAL.bigCrew,
+    SPECIAL.noCrew,
+    SPECIAL.unknownJob,
+  ].filter(isNewEntry)
+  const full = [
+    SPECIAL.mariaJob,
+    SPECIAL.longComment,
+    SPECIAL.emptyComment,
+    SPECIAL.bigCrew,
+    SPECIAL.noCrew,
+    SPECIAL.unknownJob,
+    SPECIAL.unknownEmployee,
+  ].filter(isNewEntry)
   return (
     <>
       <Readout>
         last onSelect: {selected ?? 'none'} (the selected card gets the accent border). Highlighted employee: Maria
-        Lopez.
+        Lopez. Cards with a comment show the red comment icon top right: it opens the comment, not the card.
       </Readout>
-      <Variant label="variant=compact (phone day view, 360px): Maria's job, big crew with Maria last (she moves first), big crew (+N), no crew, unknown job">
+      <Variant label="variant=compact (phone day view, 360px): Maria's job (comment), long multi-line comment, no comment, big crew with Maria last (she moves first), big crew (+N), no crew, unknown job">
         <div className="flex w-full max-w-[360px] flex-col gap-2.5">
           {compact.map((entry) => (
             <JobCard
@@ -160,7 +177,7 @@ export function JobCardDemo() {
           ))}
         </div>
       </Variant>
-      <Variant label="variant=full (grid column, 180px): Maria highlighted, big crew, no crew, unknown job, unknown employee">
+      <Variant label="variant=full (grid column, 180px): Maria highlighted (comment), long multi-line comment, no comment, big crew, no crew, unknown job, unknown employee">
         <div className="flex flex-wrap items-start gap-2">
           {full.map((entry) => (
             <div key={entry.id} className="w-[180px]">
@@ -173,6 +190,23 @@ export function JobCardDemo() {
               />
             </div>
           ))}
+        </div>
+      </Variant>
+      <Variant label="variant=full in a narrow column (130px, like the grid around 1024px) with a comment">
+        <div className="flex flex-wrap items-start gap-2">
+          {[SPECIAL.mariaJob, SPECIAL.longComment]
+            .filter(isNewEntry)
+            .map((entry) => (
+              <div key={entry.id} className="w-[130px]">
+                <JobCard
+                  entry={entry}
+                  variant="full"
+                  selected={entry.id === selected}
+                  highlightEmployeeId={MARIA}
+                  onSelect={setSelected}
+                />
+              </div>
+            ))}
         </div>
       </Variant>
     </>

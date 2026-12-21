@@ -15,6 +15,7 @@ import {
   IconDemo,
   InputDemo,
   LinkDemo,
+  PopoverDemo,
   SheetDemo,
   SkeletonDemo,
   SpinnerDemo,
@@ -24,6 +25,7 @@ import {
 import { AppShellDemo, DrillDownLayoutDemo, SplitPanelLayoutDemo } from './LayoutDemos'
 import {
   AbsenceItemDemo,
+  CommentIndicatorDemo,
   CrewMemberDemo,
   CrewSummaryDemo,
   DateLabelDemo,
@@ -88,6 +90,12 @@ const atoms: DemoLevel = {
       Component: DialogDemo,
     },
     { id: 'command', title: 'Command', note: 'Prototype .suggest / .sg-*', Component: CommandDemo },
+    {
+      id: 'popover',
+      title: 'Popover',
+      note: 'No prototype rule (Radix Popover, modal). Check at 375px: stays on screen, long text scrolls, outside tap and Escape close it.',
+      Component: PopoverDemo,
+    },
   ],
 }
 
@@ -153,6 +161,12 @@ const molecules: DemoLevel = {
       Component: AbsenceItemDemo,
     },
     { id: 'map-link', title: 'MapLink', note: 'Prototype .info-row.lg.map-link', Component: MapLinkDemo },
+    {
+      id: 'comment-indicator',
+      title: 'CommentIndicator',
+      note: 'No prototype rule. Pulses; with "prefers-reduced-motion: reduce" emulated it stays red and still.',
+      Component: CommentIndicatorDemo,
+    },
   ],
 }
 

@@ -57,6 +57,11 @@
   --animate-modal-out: modal-out 0.15s ease-in;
   --animate-side-in: side-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
   --animate-side-out: side-out 0.2s ease-in;
+  /*
+   * CommentIndicator halo (change day-view-all-names-and-comments, design.md Decision 7): grows and
+   * fades out, then starts again. Used with motion-safe: only.
+   */
+  --animate-comment-pulse: comment-pulse 1.6s ease-out infinite;
 
   @keyframes overlay-in {
     from { opacity: 0; }
@@ -75,6 +80,10 @@
   }
   @keyframes side-out {
     to { transform: translateX(105%); }
+  }
+  @keyframes comment-pulse {
+    from { opacity: 0.6; transform: scale(1); }
+    to { opacity: 0; transform: scale(1.8); }
   }
 }
 

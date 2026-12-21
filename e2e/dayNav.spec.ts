@@ -65,7 +65,8 @@ test.describe('mobile', { tag: '@mobile' }, () => {
     const tuesday = page.getByRole('region', { name: /^Tuesday/ })
     await expect(tuesday).toBeVisible()
     await expect(dayNav.getByText(formatWeekdayShortMonthDay(TUESDAY), { exact: true })).toBeVisible()
-    await expect(tuesday.getByRole('list', { name: 'Jobs' }).getByRole('button')).toHaveCount(TUESDAY_JOB_COUNT)
+    // The card buttons are named from their job number ("#2415 ..."); "Show comment" buttons are not cards.
+    await expect(tuesday.getByRole('list', { name: 'Jobs' }).getByRole('button', { name: /^#/ })).toHaveCount(TUESDAY_JOB_COUNT)
     await expect(page).toHaveURL(new RegExp(`[?&]day=${TUESDAY}\\b`))
 
     // "Week view": back to the week overview with its range; focus lands on Tuesday's row.

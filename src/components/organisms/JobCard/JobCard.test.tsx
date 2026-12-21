@@ -1,10 +1,27 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { BIG_CREW, JOB_2402, crew, makeEntry } from '../../../test/scheduleData'
 import { JobCard, type JobCardVariant } from './JobCard'
 
 const VARIANTS: JobCardVariant[] = ['compact', 'full']
+
+/**
+ * The card's own button (number, start time, name), named by its content, which starts with the
+ * job number. A card with a comment also holds the "Show comment" button (design.md Decision 8).
+ */
+function cardButton(): HTMLElement {
+  return screen.getByRole('button', { name: /^#/ })
+}
+
+/** The comment indicator's button, when the card has one. */
+function commentButton(): HTMLElement | null {
+  return screen.queryByRole('button', { name: 'Show comment' })
+}
+
+/** The spec's example comment ("Job with a comment"). */
+const COMMENT = 'Demo the kitchen cabinets. Dumpster arrives at 10 AM.'
+const COMMENT_JOB = { ...JOB_2402, comment: COMMENT }
 
 const UNKNOWN_JOB = makeEntry({
   id: 900,
@@ -29,7 +46,7 @@ describe('JobCard', () => {
 
     it('shows an unknown job as "#9999", never "##9999"', () => {
       render(<JobCard entry={UNKNOWN_JOB} variant={variant} />)
-      const card = screen.getByRole('button')
+      const card = cardButton()
       expect(within(card).getByText('#9999')).toBeInTheDocument()
       expect(card).not.toHaveTextContent('##9999')
       expect(within(card).getByText('Unknown job')).toBeInTheDocument()
@@ -39,7 +56,7 @@ describe('JobCard', () => {
       const user = userEvent.setup()
       const onSelect = vi.fn()
       render(<JobCard entry={JOB_2402} variant={variant} onSelect={onSelect} />)
-      await user.click(screen.getByRole('button'))
+      await user.click(cardButton())
       expect(onSelect).toHaveBeenCalledTimes(1)
       expect(onSelect).toHaveBeenCalledWith(101)
     })
@@ -49,7 +66,7 @@ describe('JobCard', () => {
       const onSelect = vi.fn()
       render(<JobCard entry={JOB_2402} variant={variant} onSelect={onSelect} />)
       await user.tab()
-      expect(screen.getByRole('button')).toHaveFocus()
+      expect(cardButton()).toHaveFocus()
       await user.keyboard('{Enter}')
       await user.keyboard(' ')
       expect(onSelect).toHaveBeenCalledTimes(2)
@@ -60,18 +77,179 @@ describe('JobCard', () => {
     it('can be clicked without an onSelect callback', async () => {
       const user = userEvent.setup()
       render(<JobCard entry={JOB_2402} variant={variant} />)
-      await user.click(screen.getByRole('button'))
-      expect(screen.getByRole('button')).toBeInTheDocument()
+      await user.click(cardButton())
+      expect(cardButton()).toBeInTheDocument()
     })
 
     it('marks the selected card with aria-current="true"', () => {
       render(<JobCard entry={JOB_2402} variant={variant} selected />)
-      expect(screen.getByRole('button')).toHaveAttribute('aria-current', 'true')
+      expect(cardButton()).toHaveAttribute('aria-current', 'true')
     })
 
     it('has no aria-current when not selected', () => {
       render(<JobCard entry={JOB_2402} variant={variant} />)
-      expect(screen.getByRole('button')).not.toHaveAttribute('aria-current')
+      expect(cardButton()).not.toHaveAttribute('aria-current')
+    })
+  })
+
+  // design.md Decision 8: every variant is a container holding the card button, then its siblings.
+  describe.each(VARIANTS)('%s variant: container + overlay button structure', (variant) => {
+    it('the card button sits in a container, and the comment button follows it there, outside it', () => {
+      render(<JobCard entry={COMMENT_JOB} variant={variant} />)
+      const button = cardButton()
+      const comment = commentButton()!
+      const container = button.parentElement!
+      expect(container.tagName).toBe('DIV')
+      expect(container).toContainElement(comment)
+      // A button never holds another button.
+      expect(within(button).queryByRole('button')).not.toBeInTheDocument()
+      expect(button).not.toContainElement(comment)
+      expect(button.compareDocumentPosition(comment) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      // The card and its comment are the only controls.
+      expect(screen.getAllByRole('button')).toEqual([button, comment])
+    })
+
+    it('the card button keeps its accessible name with a comment: "Show comment" is not part of it', () => {
+      const { unmount } = render(<JobCard entry={{ ...COMMENT_JOB, comment: '' }} variant={variant} />)
+      const contentWithout = cardButton().textContent
+      expect(cardButton()).not.toHaveAttribute('aria-label')
+      unmount()
+      render(<JobCard entry={COMMENT_JOB} variant={variant} />)
+      const button = cardButton()
+      expect(button.textContent).toBe(contentWithout)
+      expect(button).not.toHaveAccessibleName(/comment/i)
+      expect(button).not.toHaveAttribute('aria-label')
+      expect(button).not.toHaveAttribute('aria-labelledby')
+    })
+
+    it('a click anywhere on the card outside the comment icon still selects it', async () => {
+      const user = userEvent.setup()
+      const onSelect = vi.fn()
+      render(<JobCard entry={COMMENT_JOB} variant={variant} onSelect={onSelect} />)
+      await user.click(within(cardButton()).getByText('Henderson Remodel'))
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith(101)
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('compact structure (phone day view)', () => {
+    it('keeps the number, start time, name and crew summary inside the card button', () => {
+      render(<JobCard entry={COMMENT_JOB} variant="compact" />)
+      const button = cardButton()
+      expect(button).toHaveTextContent(/^#2402\s*8:30 AM\s*Henderson Remodel\s*Austin B\., Ben T\., Cara M\./)
+      expect(within(button).getByText('+2')).toBeInTheDocument()
+      // The summary is plain text: the compact card has no list.
+      expect(screen.queryByRole('list')).not.toBeInTheDocument()
+    })
+
+    it('keeps aria-current on the card button, not on the container or the comment button', () => {
+      render(<JobCard entry={COMMENT_JOB} variant="compact" selected />)
+      expect(cardButton()).toHaveAttribute('aria-current', 'true')
+      expect(cardButton().parentElement).not.toHaveAttribute('aria-current')
+      expect(commentButton()).not.toHaveAttribute('aria-current')
+    })
+  })
+
+  // schedule-browsing "Comment indicator on job cards", on the phone day view and in the grid.
+  describe.each(VARIANTS)('%s variant: comment indicator', (variant) => {
+    function setup(entry = COMMENT_JOB, selected = false) {
+      const onSelect = vi.fn()
+      render(<JobCard entry={entry} variant={variant} onSelect={onSelect} selected={selected} />)
+      return { onSelect }
+    }
+
+    // Color and motion have no ARIA equivalent: the classes are the behavior.
+    it('Job with a comment: the card shows a red, pulsing comment icon named "Show comment"', () => {
+      setup()
+      const comment = commentButton()
+      expect(comment).toBeInTheDocument()
+      expect(comment).toHaveClass('text-accent')
+      expect(comment!.querySelector('[class*="animate-comment-pulse"]')).toHaveClass(
+        'motion-safe:animate-comment-pulse',
+        'motion-reduce:hidden',
+      )
+      expect(cardButton().parentElement).toContainElement(comment)
+    })
+
+    it.each([
+      ['empty', ''],
+      ['whitespace-only', '  \n\t '],
+    ])('Job without a comment: an %s comment shows no comment icon', (_, comment) => {
+      setup({ ...JOB_2402, comment })
+      expect(commentButton()).not.toBeInTheDocument()
+      expect(screen.getAllByRole('button')).toEqual([cardButton()])
+    })
+
+    it('Reading the comment: activating the icon shows the full comment in a popover; the card is not selected', async () => {
+      const user = userEvent.setup()
+      const { onSelect } = setup()
+      await user.click(commentButton()!)
+
+      const popover = screen.getByRole('dialog', { name: 'Comment' })
+      expect(popover).toHaveTextContent(COMMENT)
+      // The modal popover hides the rest of the page from assistive technology, hence `hidden`.
+      expect(screen.getByRole('button', { name: 'Show comment', hidden: true })).toHaveAttribute('aria-expanded', 'true')
+      expect(onSelect).not.toHaveBeenCalled()
+    })
+
+    it('Reading the comment: from the keyboard (Tab past the card to the icon, Enter), the card is not selected', async () => {
+      const user = userEvent.setup()
+      const { onSelect } = setup()
+      await user.tab()
+      expect(cardButton()).toHaveFocus()
+      await user.tab()
+      expect(commentButton()).toHaveFocus()
+      await user.keyboard('{Enter}')
+
+      expect(screen.getByRole('dialog', { name: 'Comment' })).toHaveTextContent(COMMENT)
+      expect(onSelect).not.toHaveBeenCalled()
+    })
+
+    it('Reading the comment: line breaks of a multi-line comment are kept', async () => {
+      const user = userEvent.setup()
+      const multiLine = 'Bring the tile saw.\nGate code 4512.'
+      setup({ ...JOB_2402, comment: multiLine })
+      await user.click(commentButton()!)
+      const text = screen.getByRole('dialog', { name: 'Comment' }).querySelector('p')!
+      expect(text.textContent).toBe(multiLine)
+      expect(text).toHaveClass('whitespace-pre-line')
+    })
+
+    it('Closing the comment: Escape closes it, focus returns to the icon, and the card is unchanged', async () => {
+      const user = userEvent.setup()
+      const { onSelect } = setup(COMMENT_JOB, true)
+      const icon = commentButton()!
+      await user.click(icon)
+      expect(screen.getByRole('dialog', { name: 'Comment' })).toBeInTheDocument()
+
+      await user.keyboard('{Escape}')
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      await waitFor(() => expect(icon).toHaveFocus())
+      expect(onSelect).not.toHaveBeenCalled()
+      expect(cardButton()).toHaveAttribute('aria-current', 'true')
+    })
+
+    it('Closing the comment: while open the card cannot be activated; a tap outside closes it without selecting the card', async () => {
+      const user = userEvent.setup()
+      const { onSelect } = setup()
+      const icon = commentButton()!
+      await user.click(icon)
+      expect(screen.getByRole('dialog', { name: 'Comment' })).toBeInTheDocument()
+
+      // The modal popover makes the page inert: the card behind takes no pointer events.
+      const card = screen.getByRole('button', { name: /^#/, hidden: true })
+      await expect(user.click(card)).rejects.toThrow(/pointer-events: none/)
+      // A browser targets the outside tap at <html> while <body> is inert.
+      await user.click(document.documentElement)
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(onSelect).not.toHaveBeenCalled()
+      await waitFor(() => expect(icon).toHaveFocus())
+
+      // Once closed, the card opens its detail again.
+      await user.click(cardButton())
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith(101)
     })
   })
 
@@ -79,7 +257,7 @@ describe('JobCard', () => {
     // Scenario: Large crew on a card.
     it('Large crew on a card: shows the first 3 short names followed by "+N"', () => {
       render(<JobCard entry={JOB_2402} variant="compact" />)
-      const card = screen.getByRole('button')
+      const card = cardButton()
       expect(within(card).getByText('Austin B., Ben T., Cara M.')).toBeInTheDocument()
       expect(within(card).getByText('+2')).toBeInTheDocument()
       expect(within(card).getByText('and 2 more')).toHaveClass('sr-only')
@@ -91,7 +269,7 @@ describe('JobCard', () => {
     it('shows every short name and no "+N" for a crew that fits', () => {
       const entry = makeEntry({ id: 1, crew: [crew(1, 'Austin Brandt'), crew(2, 'Ben Tran')] })
       render(<JobCard entry={entry} variant="compact" />)
-      const card = screen.getByRole('button')
+      const card = cardButton()
       expect(within(card).getByText('Austin B., Ben T.')).toBeInTheDocument()
       expect(within(card).queryByText(/^\+\d+$/)).not.toBeInTheDocument()
     })
@@ -104,7 +282,7 @@ describe('JobCard', () => {
 
     it('shows "No crew assigned" for an empty crew', () => {
       render(<JobCard entry={makeEntry({ id: 1, crew: [] })} variant="compact" />)
-      expect(within(screen.getByRole('button')).getByText('No crew assigned')).toBeInTheDocument()
+      expect(within(cardButton()).getByText('No crew assigned')).toBeInTheDocument()
     })
 
     // my-schedule: Highlight the chosen employee. Reorder rule: the chosen member moves to the front.
@@ -120,7 +298,7 @@ describe('JobCard', () => {
           const { container } = render(
             <JobCard entry={JOB_2402} variant="compact" highlightEmployeeId={employeeId} />,
           )
-          const card = screen.getByRole('button')
+          const card = cardButton()
           expect(card).toHaveTextContent(text)
           const you = within(card).getByText(shortForm)
           expect(you).toHaveTextContent(new RegExp(`^${shortForm.replace(/\./g, '\\.')} \\(you\\)$`))
@@ -148,7 +326,7 @@ describe('JobCard', () => {
       // Employee filter for someone else: highlighted and moved first, but not "you".
       it('moves the highlighted member first without " (you)" when highlightIsSelf is false', () => {
         render(<JobCard entry={JOB_2402} variant="compact" highlightEmployeeId={4} highlightIsSelf={false} />)
-        const card = screen.getByRole('button')
+        const card = cardButton()
         expect(card).toHaveTextContent('Dan K., Austin B., Ben T. +2')
         expect(within(card).getByText('Dan K.')).toHaveClass('text-me-highlight')
         expect(screen.queryByText(/\(you\)/)).not.toBeInTheDocument()
@@ -172,7 +350,7 @@ describe('JobCard', () => {
 
     /** The card container: the button's parent, which also holds the crew list after the button. */
     function fullCard() {
-      const card = screen.getByRole('button').parentElement
+      const card = cardButton().parentElement
       if (!card) throw new Error('the full card has no container')
       return card
     }
@@ -188,7 +366,7 @@ describe('JobCard', () => {
 
     it('keeps the crew list outside the button (a button holds no list)', () => {
       render(<JobCard entry={JOB_2402} variant="full" />)
-      const button = screen.getByRole('button')
+      const button = cardButton()
       expect(within(button).queryByRole('list')).not.toBeInTheDocument()
       expect(within(button).queryByRole('listitem')).not.toBeInTheDocument()
       const list = within(fullCard()).getByRole('list')
@@ -235,7 +413,7 @@ describe('JobCard', () => {
       const card = fullCard()
       expect(within(card).getByText('No crew assigned')).toBeVisible()
       expect(within(card).queryByRole('listitem')).not.toBeInTheDocument()
-      expect(within(screen.getByRole('button')).queryByText('No crew assigned')).not.toBeInTheDocument()
+      expect(within(cardButton()).queryByText('No crew assigned')).not.toBeInTheDocument()
     })
 
     // my-schedule: Highlight the chosen employee. No reordering in the full variant.

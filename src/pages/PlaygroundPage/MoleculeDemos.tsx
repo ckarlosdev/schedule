@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { AbsenceItem } from '../../components/molecules/AbsenceItem'
+import { CommentIndicator } from '../../components/molecules/CommentIndicator'
 import { CrewMember } from '../../components/molecules/CrewMember'
 import { CrewSummary } from '../../components/molecules/CrewSummary'
 import { DateLabel } from '../../components/molecules/DateLabel'
@@ -312,6 +313,33 @@ export function MapLinkDemo() {
       <Variant label='address="   " (renders nothing)'>
         <MapLink address="   " />
         <Readout>(nothing above this line)</Readout>
+      </Variant>
+    </>
+  )
+}
+
+const LONG_COMMENT = Array.from(
+  { length: 10 },
+  (_, index) => `Step ${index + 1}: check the punch list with the supervisor before leaving the site.`,
+).join('\n')
+
+export function CommentIndicatorDemo() {
+  return (
+    <>
+      <Variant label='comment="   " (renders nothing)'>
+        <CommentIndicator comment="   " />
+        <Readout>(nothing before this text)</Readout>
+      </Variant>
+      <Variant label="short">
+        <CommentIndicator comment="Demo the kitchen cabinets. Dumpster arrives at 10 AM." />
+      </Variant>
+      <Variant label="multi-line (line breaks kept)">
+        <CommentIndicator comment={'Gate code 4821.\nPark on the street.\nCall Ana when you arrive.'} />
+      </Variant>
+      <Variant label="long (scrolls inside the popover); at the right edge">
+        <div className="flex w-full justify-end">
+          <CommentIndicator comment={LONG_COMMENT} />
+        </div>
       </Variant>
     </>
   )

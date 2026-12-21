@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { UNPUBLISHED_DAY_MESSAGE, type Day } from '../../../lib/schedule'
@@ -43,7 +43,8 @@ describe('DayColumn', () => {
     setup()
     const column = screen.getByRole('region', { name: 'Monday, November 30' })
     const jobList = within(column).getByRole('list', { name: 'Jobs' })
-    const jobs = within(jobList).getAllByRole('button')
+    // The card buttons, named from the job number; a card with a comment also has "Show comment".
+    const jobs = within(jobList).getAllByRole('button', { name: /^#/ })
     expect(jobs).toHaveLength(2)
     // jsdom has no CSS, so the block-level parts are not space-separated in its name computation.
     expect(jobs[0]).toHaveAccessibleName(/^#2402\s*8:30 AM\s*Henderson Remodel$/)
@@ -117,6 +118,37 @@ describe('DayColumn', () => {
     await user.click(screen.getByRole('button', { name: /#2415/ }))
     expect(onSelectEntry).toHaveBeenCalledTimes(1)
     expect(onSelectEntry).toHaveBeenCalledWith(102)
+  })
+
+  // schedule-browsing "Comment indicator on job cards", in the week grid.
+  describe('Comment indicator on job cards', () => {
+    function jobItem(number: string) {
+      return screen.getByRole('button', { name: new RegExp(`^#${number}`) }).closest('li')!
+    }
+
+    it('Job with a comment / Job without a comment: only the card with a comment shows the icon', () => {
+      setup()
+      const jobList = screen.getByRole('list', { name: 'Jobs' })
+      expect(within(jobList).getAllByRole('button', { name: 'Show comment' })).toHaveLength(1)
+      expect(within(jobItem('2402')).getByRole('button', { name: 'Show comment' })).toBeInTheDocument()
+      expect(within(jobItem('2415')).queryByRole('button', { name: 'Show comment' })).not.toBeInTheDocument()
+    })
+
+    it('Reading the comment: the icon shows the comment and does not select the job', async () => {
+      const { user, onSelectEntry } = setup()
+      await user.click(within(jobItem('2402')).getByRole('button', { name: 'Show comment' }))
+      expect(screen.getByRole('dialog', { name: 'Comment' })).toHaveTextContent(JOB_2402.comment)
+      expect(onSelectEntry).not.toHaveBeenCalled()
+    })
+
+    it('Closing the comment: Escape closes it and the column is unchanged', async () => {
+      const { user, onSelectEntry } = setup({ selectedEntryId: 102 })
+      await user.click(within(jobItem('2402')).getByRole('button', { name: 'Show comment' }))
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(onSelectEntry).not.toHaveBeenCalled()
+      expect(screen.getByRole('button', { name: /^#2415/ })).toHaveAttribute('aria-current', 'true')
+    })
   })
 
   it('marks only the selected entry card with aria-current', () => {

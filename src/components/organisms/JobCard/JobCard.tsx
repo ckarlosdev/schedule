@@ -1,4 +1,5 @@
 import { cx } from '../../atoms/internal/cx'
+import { CommentIndicator } from '../../molecules/CommentIndicator'
 import { CrewMember } from '../../molecules/CrewMember'
 import { CrewSummary } from '../../molecules/CrewSummary'
 import { InfoRow } from '../../molecules/InfoRow'
@@ -12,7 +13,7 @@ export interface JobCardProps {
   entry: JobEntry
   /**
    * `compact` (phone day view): number, start time, name and a one-line crew summary.
-   * `full` (grid column): number, start time, name and every crew member's full name.
+   * `full` (grid column): number, start time (on its own line), name and every crew member's full name.
    */
   variant: JobCardVariant
   /** Called with `entry.id` when the card is activated. */
@@ -36,12 +37,21 @@ export interface JobCardProps {
  * One scheduled job that opens its detail when activated (prototype `.job-card`, `.job-card.full`,
  * `.selected`, `.is-unknown`).
  *
- * - `compact`: the whole card is the button; every inner wrapper is a `span` (phrasing content).
- * - `full`: a button may not contain the crew `<ul>`, so the card is a container that holds the
- *   button (number, start time, name) and the crew list after it. The button's `::after` overlay
- *   stretches over the whole card, so a click anywhere on it, crew included, activates the button.
- *   The button's accessible name is its own content (number, start time, name) only: the crew list
- *   follows it and is read on its own, so screen readers do not hear the crew twice.
+ * Both variants share one structure (design.md Decision 8): a container that holds the card's
+ * `<button>` (number, start time, name, plus the crew summary in `compact`), then, as siblings after
+ * it, the `full` crew `<ul>` and the comment indicator. A button may contain neither a list nor
+ * another button, hence the container.
+ *
+ * - The button's `::after` overlay stretches over the whole card, so a click anywhere on it, crew
+ *   included, activates the button. Its accessible name is its own content only: the `full` crew
+ *   list follows it and is read on its own, so screen readers do not hear the crew twice.
+ * - `compact` shows the number and the start time on one row; `full` stacks the start time under the
+ *   number (see `CardHead`). The button's content order is number, start time, name in both.
+ * - When the entry has a non-blank comment, `CommentIndicator` sits in the top-right corner, after
+ *   the start time, positioned above the overlay (`z-10`); the top lines reserve room for it. Being a
+ *   sibling of the card button, activating it never selects the card.
+ * - The whole-card focus ring follows the card's own button only (`has-[>button:focus-visible]`), so
+ *   focusing the comment indicator shows the indicator's ring, not the card's.
  */
 export function JobCard({
   entry,
@@ -53,28 +63,18 @@ export function JobCard({
   className,
 }: JobCardProps) {
   const crewProps: CrewProps = { entry, highlightEmployeeId, highlightIsSelf }
-
-  if (variant === 'compact') {
-    return (
-      <button
-        type="button"
-        aria-current={selected ? 'true' : undefined}
-        onClick={() => onSelect?.(entry.id)}
-        className={cx(cardClass(selected), 'block w-full rounded-card bg-surface p-3.5 text-left', className)}
-      >
-        <CardHead entry={entry} variant="compact" />
-        <CompactCrew {...crewProps} />
-      </button>
-    )
-  }
+  const compact = variant === 'compact'
+  const hasComment = entry.comment.trim() !== ''
 
   return (
     <div
       className={cx(
         cardClass(selected),
-        'relative rounded-xl bg-surface-2 p-2.5',
+        // `isolate` keeps the overlay and the indicator's z-index inside the card.
+        'relative isolate',
+        compact ? 'rounded-card bg-surface p-3.5' : 'rounded-xl bg-surface-2 p-2.5',
         // The button's own outline would only wrap its part of the card: ring the whole card instead.
-        'has-[button:focus-visible]:outline-2 has-[button:focus-visible]:outline-offset-2 has-[button:focus-visible]:outline-accent',
+        'has-[>button:focus-visible]:outline-2 has-[>button:focus-visible]:outline-offset-2 has-[>button:focus-visible]:outline-accent',
         className,
       )}
     >
@@ -82,11 +82,22 @@ export function JobCard({
         type="button"
         aria-current={selected ? 'true' : undefined}
         onClick={() => onSelect?.(entry.id)}
-        className="block w-full cursor-pointer text-left outline-none after:absolute after:inset-0 after:rounded-xl after:content-['']"
+        className={cx(
+          "block w-full cursor-pointer text-left outline-none after:absolute after:inset-0 after:content-['']",
+          compact ? 'after:rounded-card' : 'after:rounded-xl',
+        )}
       >
-        <CardHead entry={entry} variant="full" />
+        <CardHead entry={entry} variant={variant} reserveCommentSpace={hasComment} />
+        {compact && <CompactCrew {...crewProps} />}
       </button>
-      <FullCrew {...crewProps} />
+      {!compact && <FullCrew {...crewProps} />}
+      {hasComment && (
+        // The 28px button's middle lines up with the top row: number and start time in `compact`,
+        // the number alone in `full` (its start time sits on the line below).
+        <div className={cx('absolute z-10 flex', compact ? 'top-2 right-2' : 'top-[3px] right-1')}>
+          <CommentIndicator comment={entry.comment} />
+        </div>
+      )}
     </div>
   )
 }
@@ -99,16 +110,39 @@ function cardClass(selected: boolean): string {
   )
 }
 
-/** Number, start time (prototype `.jc-top`) and job name (prototype `.jc-name`). */
-function CardHead({ entry, variant }: { entry: JobEntry; variant: JobCardVariant }) {
+/**
+ * Number, start time (prototype `.jc-top`) and job name (prototype `.jc-name`).
+ *
+ * `compact` puts the number and the start time on one row. `full` stacks the start time under the
+ * number on every card, comment or not, so grid cards line up and the time is never split ("6:30" /
+ * "AM") in a narrow column next to the comment indicator.
+ */
+function CardHead({
+  entry,
+  variant,
+  reserveCommentSpace,
+}: {
+  entry: JobEntry
+  variant: JobCardVariant
+  /** Keeps the top lines clear of the comment indicator in the card's top-right corner. */
+  reserveCommentSpace: boolean
+}) {
   const full = variant === 'full'
   return (
     <span className="block">
-      <span className="mb-1 flex items-center justify-between gap-2">
+      <span
+        className={cx(
+          'mb-1 flex',
+          full ? 'flex-col items-start gap-1' : 'items-center justify-between gap-2',
+          reserveCommentSpace && 'pr-7',
+        )}
+      >
         <span className="font-mono text-[13px] leading-none font-bold text-accent">
           {jobNumberLabel(entry.number)}
         </span>
-        <InfoRow icon="clock">{formatTime(entry.startTime)}</InfoRow>
+        <InfoRow icon="clock" className="whitespace-nowrap">
+          {formatTime(entry.startTime)}
+        </InfoRow>
       </span>
       <span
         className={cx(

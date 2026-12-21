@@ -228,8 +228,10 @@ export function jobCard(container: HTMLElement, number: string): HTMLElement {
 }
 
 /**
- * The whole job card with that job number inside `container`: the compact card is the button
- * itself; the full card (grid) is the button's container, which also holds the crew list.
+ * The whole job card with that job number inside `container`: the button's container, which also
+ * holds the full card's crew list and, when the job has a comment, the "Show comment" button
+ * (change day-view-all-names-and-comments, design.md Decision 8). Falls back to the button when its
+ * parent is the list item.
  */
 export function jobCardContainer(container: HTMLElement, number: string): HTMLElement {
   const button = jobCard(container, number)

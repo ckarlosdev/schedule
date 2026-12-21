@@ -17,6 +17,7 @@ import { Icon, type IconName } from '../../components/atoms/Icon'
 import { IconButton } from '../../components/atoms/IconButton'
 import { Input } from '../../components/atoms/Input'
 import { Link } from '../../components/atoms/Link'
+import { Popover } from '../../components/atoms/Popover'
 import { Sheet } from '../../components/atoms/Sheet'
 import { Skeleton } from '../../components/atoms/Skeleton'
 import { Spinner } from '../../components/atoms/Spinner'
@@ -36,6 +37,7 @@ const ICON_NAMES: IconName[] = [
   'inbox',
   'search',
   'alert',
+  'comment',
 ]
 
 export function ButtonDemo() {
@@ -402,6 +404,49 @@ export function DialogDemo() {
           </Button>
         </div>
       </Dialog>
+    </>
+  )
+}
+
+const POPOVER_SHORT = 'Dumpster arrives at 10 AM.'
+const POPOVER_LONG = Array.from(
+  { length: 8 },
+  (_, index) =>
+    `Line ${index + 1}. Bring the long ladder and the tile saw; the client asked to keep the driveway clear until noon.`,
+).join('\n')
+
+export function PopoverDemo() {
+  const [behindClicks, setBehindClicks] = useState(0)
+  return (
+    <>
+      <Variant label="element behind (above the triggers, popovers open below them): open one, then tap here; it only closes the popover and the count stays">
+        <Button onClick={() => setBehindClicks((count) => count + 1)}>Behind button</Button>
+        <Readout>clicks: {behindClicks}</Readout>
+      </Variant>
+      <Variant label="short text">
+        <Popover label="Short popover" trigger={<Button variant="ghost">Short</Button>}>
+          <p className="m-0">{POPOVER_SHORT}</p>
+        </Popover>
+      </Variant>
+      <Variant label="long text (scrolls inside, max 15rem tall)">
+        <Popover label="Long popover" trigger={<Button variant="ghost">Long</Button>}>
+          <p className="m-0 whitespace-pre-line">{POPOVER_LONG}</p>
+        </Popover>
+      </Variant>
+      <Variant label="trigger at the right edge (stays 12px inside the viewport)">
+        <div className="flex w-full justify-end">
+          <Popover
+            label="Right edge popover"
+            trigger={
+              <IconButton label="Open popover at the right edge" size="sm" variant="ghost" className="text-accent">
+                <Icon name="comment" />
+              </IconButton>
+            }
+          >
+            <p className="m-0 whitespace-pre-line">{POPOVER_LONG}</p>
+          </Popover>
+        </div>
+      </Variant>
     </>
   )
 }

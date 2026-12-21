@@ -1,5 +1,5 @@
 import { createRef } from 'react'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { UNPUBLISHED_DAY_MESSAGE, type Day } from '../../../lib/schedule'
@@ -20,11 +20,20 @@ function setup(props: Partial<DayAgendaProps> = {}) {
   return { ...handlers, user: userEvent.setup() }
 }
 
-/** The compact job cards, in order. */
+/**
+ * The compact job cards' own buttons, in order. A card with a comment also holds a "Show comment"
+ * button (change day-view-all-names-and-comments, design.md Decision 8); the card button's name
+ * starts with the job number.
+ */
 function cards(): HTMLElement[] {
   return within(screen.getByRole('list', { name: 'Jobs' }))
     .getAllByRole('listitem')
-    .map((item) => within(item).getByRole('button'))
+    .map((item) => within(item).getByRole('button', { name: /^#/ }))
+}
+
+/** The "Show comment" button inside the job list item of `card`, if any. */
+function commentOf(card: HTMLElement): HTMLElement | null {
+  return within(card.closest('li')!).queryByRole('button', { name: 'Show comment' })
 }
 
 describe('DayAgenda', () => {
@@ -102,9 +111,11 @@ describe('DayAgenda', () => {
       }
     })
 
-    it('the only buttons are the job cards', () => {
+    it('the only buttons are the job cards and their comment icons', () => {
       setup()
-      expect(screen.getAllByRole('button')).toEqual(cards())
+      const [first, second] = cards()
+      // Job 2402 has a comment; job 2415 has none.
+      expect(screen.getAllByRole('button')).toEqual([first, commentOf(first!), second])
     })
 
     it('an unpublished day has no buttons at all', () => {
@@ -170,6 +181,37 @@ describe('DayAgenda', () => {
     it('marks no card without a selected entry', () => {
       setup()
       for (const card of cards()) expect(card).not.toHaveAttribute('aria-current')
+    })
+  })
+
+  // schedule-browsing "Comment indicator on job cards", on the phone day view.
+  describe('Comment indicator on job cards', () => {
+    it('Job with a comment / Job without a comment: only the card with a comment shows the icon', () => {
+      setup()
+      const [first, second] = cards()
+      expect(commentOf(first!)).toBeInTheDocument()
+      expect(commentOf(second!)).not.toBeInTheDocument()
+      // The icon is not part of the card button.
+      expect(first).not.toContainElement(commentOf(first!))
+    })
+
+    it('Reading the comment: the icon shows the comment and does not select the job', async () => {
+      const { user, onSelectEntry } = setup()
+      await user.click(commentOf(cards()[0]!)!)
+      expect(screen.getByRole('dialog', { name: 'Comment' })).toHaveTextContent(JOB_2402.comment)
+      expect(onSelectEntry).not.toHaveBeenCalled()
+    })
+
+    it('Closing the comment: Escape closes it and the day view is unchanged', async () => {
+      const { user, onSelectEntry, onNext, onPrevious } = setup({ selectedEntryId: 102 })
+      await user.click(commentOf(cards()[0]!)!)
+      await user.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+      expect(onSelectEntry).not.toHaveBeenCalled()
+      expect(onNext).not.toHaveBeenCalled()
+      expect(onPrevious).not.toHaveBeenCalled()
+      expect(cards()[1]).toHaveAttribute('aria-current', 'true')
+      expect(cards()).toHaveLength(2)
     })
   })
 

@@ -42,10 +42,21 @@ async function waitForWeek(page: Page, isMobile: boolean) {
   return monday
 }
 
-/** Waits until no CSS animation or transition is running (sheet slide-in, scrim fade). */
+/**
+ * Waits until no finite CSS animation or transition is running (sheet slide-in, scrim fade). Infinite
+ * ones never end and are skipped: the comment icon's halo pulses for as long as the card is shown
+ * (change day-view-all-names-and-comments, design.md Decision 7).
+ */
 async function waitForAnimations(page: Page) {
   await expect
-    .poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length))
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity).length,
+      ),
+    )
     .toBe(0)
 }
 

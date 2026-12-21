@@ -32,7 +32,8 @@ function SectionTitle({ children }: { children: ReactNode }) {
 
 /**
  * Full detail of one schedule entry (prototype `.detail-head` + `.detail-body`): number and name,
- * date, start time, maps link, crew (supervisors first, as buildWeek sorts it) and the comment.
+ * date, start time, maps link, the comment (when not blank) and the crew (supervisors first, as
+ * buildWeek sorts it).
  *
  * Content only: the page puts it inside a `Sheet` (phone) or a side `Dialog` (768px+) with
  * `hideTitle`, since the `h2` here is the visible heading. The header leaves room on the right for
@@ -71,6 +72,16 @@ export function JobDetail({ entry, highlightEmployeeId = null, highlightIsSelf =
           <MapLink address={entry.address} size="lg" className="max-w-full break-words" />
         </div>
 
+        {/* Right after the address, before the crew, on light red so it stands out (Decision 9). */}
+        {comment && (
+          <>
+            <SectionTitle>Comment</SectionTitle>
+            <p className="m-0 rounded-lg border-l-[3px] border-accent bg-accent-soft px-3 py-2.5 break-words whitespace-pre-line">
+              {comment}
+            </p>
+          </>
+        )}
+
         <SectionTitle>Crew ({crewCount})</SectionTitle>
         {crewCount === 0 ? (
           <EmptyState message="No crew assigned" />
@@ -89,15 +100,6 @@ export function JobDetail({ entry, highlightEmployeeId = null, highlightIsSelf =
               </li>
             ))}
           </ul>
-        )}
-
-        {comment && (
-          <>
-            <SectionTitle>Comment</SectionTitle>
-            <p className="m-0 rounded-lg border-l-[3px] border-accent bg-surface-2 px-3 py-2.5 whitespace-pre-line">
-              {comment}
-            </p>
-          </>
         )}
       </div>
     </div>

@@ -370,9 +370,10 @@ describe('Phone day view: day navigator in the header', () => {
     const hiddenDate = within(heading).getByText(formatFullDate(MONDAY))
     expect(hiddenDate).toHaveClass('sr-only')
     expect(within(agenda).getAllByText(/November 30|Nov 30/)).toEqual([hiddenDate])
-    // The only buttons in the day view are its job cards.
+    // The only buttons in the day view are its job cards and their comment icons, all in the job list.
     const cards = within(within(agenda).getByRole('list', { name: 'Jobs' })).getAllByRole('button')
     expect(within(agenda).getAllByRole('button')).toEqual(cards)
+    for (const button of cards) expect(button).toHaveAccessibleName(/^(#|Show comment$)/)
   })
 
   it('One date on screen (today): the day view shows "Today" and the count; the header has no "Today"', async () => {
