@@ -11,6 +11,7 @@ import {
   JOB_2402_ID,
   JOB_2415_ID,
   MARIA_ID,
+  MODE_KEY,
   MONDAY,
   SUNDAY,
   TODAY,
@@ -212,7 +213,7 @@ describe('Search filter takes precedence over My week', () => {
     const monday2415 = scheduleOf(JOB_2415_ID, MONDAY)
     expect(monday2415.employeesIds).not.toContain(MARIA_ID)
 
-    const { user, params } = renderSchedulePage('/', { identity: MARIA_ID })
+    const { user, params } = renderSchedulePage('/', { identity: MARIA_ID, mode: 'mine' })
     let list = await findWeekList()
     expect(dayRow(list, dayName(MONDAY))).toHaveAccessibleName(`${dayName(MONDAY)}: 1 job`)
     expect(within(dayRow(list, dayName(MONDAY))).getByText('2402')).toBeInTheDocument()
@@ -242,7 +243,7 @@ describe('Search filter takes precedence over My week', () => {
     await user.click(screen.getByRole('button', { name: 'Clear filter' }))
     const list = await findWeekList()
     expect(rowJobCount(dayRow(list, dayName(MONDAY)))).toBe(jobNumbersOn(MONDAY).length)
-    expect(localStorage.getItem('sq.mode')).toBe('everyone')
+    expect(localStorage.getItem(MODE_KEY)).toBe('everyone')
   })
 })
 

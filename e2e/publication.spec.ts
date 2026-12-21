@@ -20,7 +20,7 @@ const MONDAY_JOB_NUMBERS = FIXTURE.schedules
   .filter((schedule) => schedule.date === NEXT_MONDAY)
   .map((schedule) => FIXTURE.jobs.find((job) => job.jobsId === schedule.jobsId)?.number ?? `#${schedule.jobsId}`)
 
-/** Stores "continue without choosing", so the first-visit picker stays closed ("Everyone"). */
+/** Stores "continue without choosing" ("Not set", "Everyone"), as a returning device would. */
 async function skipIdentity(page: Page) {
   await page.addInitScript(() => {
     window.localStorage.setItem('sq.identity', JSON.stringify({ skipped: true }))

@@ -19,11 +19,11 @@ const WEEK_START = weekStartOf(todayIso())
 const MONDAY = formatWeekdayMonthDay(addDays(WEEK_START, 1))
 const LOGO_ASPECT = 767 / 251
 
-/** Chooses Maria Lopez in "Everyone" mode, so the picker stays closed and her highlights show. */
+/** Chooses Maria Lopez in "Everyone" mode (`sq.mode.v2`), so the mode switch and her highlights show. */
 async function chooseMariaInEveryone(page: Page) {
   await page.addInitScript((employeeId) => {
     window.localStorage.setItem('sq.identity', JSON.stringify({ employeeId }))
-    window.localStorage.setItem('sq.mode', 'everyone')
+    window.localStorage.setItem('sq.mode.v2', 'everyone')
   }, FIXTURE_REFS.myScheduleEmployeeId)
 }
 

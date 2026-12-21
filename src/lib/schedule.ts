@@ -66,7 +66,7 @@ export const UNPUBLISHED_DAY_MESSAGE = 'Schedule not published yet'
 /** "My week" or "Everyone" (design.md Decision 9). */
 export type Mode = 'mine' | 'everyone'
 
-/** The device's chosen employee, or an explicit skip of the picker (design.md Decision 9). */
+/** The device's chosen employee, or that the user continued without choosing (design.md Decision 9). */
 export type Identity = { employeeId: number } | { skipped: true }
 
 /** The active search filter, from the `job` or `employee` URL parameter. */

@@ -250,7 +250,7 @@ describe('Unpublished days in modes and filters', () => {
     const hiddenJobs = UNPUBLISHED.flatMap((date) => jobNumbersOn(date, (crew) => crew.includes(employeeId)))
     expect(hiddenJobs.length).toBeGreaterThan(0)
 
-    const { user } = renderSchedulePage(NEXT_WEEK_URL, { identity: employeeId })
+    const { user } = renderSchedulePage(NEXT_WEEK_URL, { identity: employeeId, mode: 'mine' })
     const list = await findWeekList()
     expect(within(screen.getByRole('radiogroup', { name: 'Schedule mode' })).getByRole('radio', { name: 'My week' })).toHaveAttribute(
       'aria-checked',
@@ -275,7 +275,7 @@ describe('Unpublished days in modes and filters', () => {
   })
 
   it('My week (grid): the employee\'s unpublished days show the notice and no cards', async () => {
-    renderSchedulePage(NEXT_WEEK_URL, { identity: SPLIT_EMPLOYEE_ID, width: DESKTOP_WIDTH })
+    renderSchedulePage(NEXT_WEEK_URL, { identity: SPLIT_EMPLOYEE_ID, mode: 'mine', width: DESKTOP_WIDTH })
     await screen.findByRole('region', { name: dayName(NEXT_MONDAY) })
     expectUnpublishedColumns()
     for (const date of NEXT_PUBLISHED) {
@@ -287,7 +287,7 @@ describe('Unpublished days in modes and filters', () => {
 
   it('My week with an absence on an unpublished day: the published day shows the absence, the unpublished one the notice', async () => {
     const employeeId = SPLIT_ABSENT_ID
-    renderSchedulePage(NEXT_WEEK_URL, { identity: employeeId })
+    renderSchedulePage(NEXT_WEEK_URL, { identity: employeeId, mode: 'mine' })
     const list = await findWeekList()
     expectUnpublishedRows(list)
     const absentPublished = NEXT_PUBLISHED.find((date) =>

@@ -43,6 +43,10 @@ export const RICK_ID = 229
 export const JOB_2402_ID = 102
 export const JOB_2415_ID = 115
 
+/** The mode key of this version, and the one of the previous version (removed on load). */
+export const MODE_KEY = 'sq.mode.v2'
+export const LEGACY_MODE_KEY = 'sq.mode'
+
 export const PHONE_WIDTH = 390
 export const DESKTOP_WIDTH = 1280
 
@@ -152,7 +156,7 @@ export interface RenderOptions {
   width?: number
   /** `sq.identity` to store: an employee ID, `'skipped'` (default), or `null` to write nothing (a first visit, or keep what an earlier render stored). */
   identity?: number | 'skipped' | null
-  /** `sq.mode`, when set. */
+  /** `sq.mode.v2` (the mode the switch remembers, design.md Decision 6), when set. */
   mode?: 'mine' | 'everyone'
   /** Handlers used before the fixture ones (e.g. a 500 once). */
   handlers?: HttpHandler[]
@@ -163,7 +167,7 @@ export function renderSchedulePage(url = '/', options: RenderOptions = {}) {
   viewportWidth = width
   if (identity === 'skipped') localStorage.setItem('sq.identity', JSON.stringify({ skipped: true }))
   else if (identity !== null) localStorage.setItem('sq.identity', JSON.stringify({ employeeId: identity }))
-  if (mode) localStorage.setItem('sq.mode', mode)
+  if (mode) localStorage.setItem(MODE_KEY, mode)
   if (handlers.length > 0) server.use(...handlers)
 
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -245,6 +249,11 @@ export function jobCardNumbers(container: HTMLElement): string[] {
       const number = label.slice(1)
       return FIXTURE.jobs.some((job) => job.number === number) ? number : label
     })
+}
+
+/** The `sq.mode.v2` value as stored, or null. */
+export function storedMode(): string | null {
+  return localStorage.getItem(MODE_KEY)
 }
 
 /** The `sq.identity` value as stored (parsed JSON), or null. */

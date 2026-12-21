@@ -11,7 +11,7 @@ import { useScheduleParams } from '../../hooks/useScheduleParams'
 import { useWeekData } from '../../hooks/useWeekData'
 import { formatWeekRange, todayIso } from '../../lib/dates'
 import { jobNumberLabel } from '../../lib/names'
-import type { Identity, JobEntry } from '../../lib/schedule'
+import type { JobEntry } from '../../lib/schedule'
 import { GridSchedule } from './GridSchedule'
 import { PhoneSchedule } from './PhoneSchedule'
 import { ScheduleSkeleton } from './ScheduleSkeleton'
@@ -21,36 +21,30 @@ import { scheduleView } from './scheduleView'
 const WIDE_QUERY = '(min-width: 768px)'
 
 interface IdentityPicker {
-  /**
-   * True on a first visit (or a rejected identity) once the employee catalog has data, and while
-   * the user is changing it.
-   */
+  /** True only while the user is changing the identity from the identity menu. */
   open: boolean
   /** Identity menu "Change". */
   openToChange: () => void
   onSelect: (employeeId: number) => void
+  /** "Continue without choosing": the identity becomes "Not set". */
   onSkip: () => void
+  /** Dismissing (Escape, overlay, close button) only closes the picker, keeping the identity. */
   onOpenChange: (open: boolean) => void
 }
 
 /**
- * When the "Who are you?" picker is open and what its actions do. It opens by itself while no
- * identity is stored, but only once the employee catalog has data (so it never flashes an empty
- * list; after a catalog error it waits for Retry), and on request from the identity menu.
- * Dismissing it (Escape, overlay, close button) on a first visit counts as "Continue without
- * choosing"; from "Change" it keeps the current identity.
+ * When the "Who are you?" picker is open and what its actions do (design.md Decision 1). It never
+ * opens by itself, not even on a first visit: only the identity menu's "Change" opens it.
+ * Dismissing it keeps the current identity.
  */
 function useIdentityPicker(
-  identity: Identity | null,
-  hasEmployees: boolean,
   chooseEmployee: (employeeId: number) => void,
   skip: () => void,
 ): IdentityPicker {
   const [isChanging, setIsChanging] = useState(false)
-  const isFirstVisit = identity === null
 
   return {
-    open: (isFirstVisit && hasEmployees) || isChanging,
+    open: isChanging,
     openToChange: () => setIsChanging(true),
     onSelect: (employeeId) => {
       chooseEmployee(employeeId)
@@ -63,9 +57,6 @@ function useIdentityPicker(
     onOpenChange: (open) => {
       if (open) {
         return
-      }
-      if (isFirstVisit) {
-        skip()
       }
       setIsChanging(false)
     },
@@ -94,10 +85,10 @@ export function SchedulePage() {
   const params = useScheduleParams()
   const { week, day, entry, searchFilter } = params
   const { days, isLoading, error, refetch } = useWeekData(week)
-  const { jobs, employees, hasEmployees } = useCatalogs()
+  const { jobs, employees } = useCatalogs()
   const { identity, employee, chooseEmployee, skip } = useIdentity()
   const { mode, setMode } = useMode()
-  const picker = useIdentityPicker(identity, hasEmployees, chooseEmployee, skip)
+  const picker = useIdentityPicker(chooseEmployee, skip)
   const isWide = useMediaQuery(WIDE_QUERY)
   const today = todayIso()
 
@@ -118,7 +109,7 @@ export function SchedulePage() {
       onSearchSelect={params.setSearchFilter}
       employeeName={view.employeeName}
       onChangeIdentity={picker.openToChange}
-      // "Clear" goes back to "Everyone" without asking again on this device.
+      // "Clear" goes back to "Not set" and "Everyone".
       onClearIdentity={skip}
       mode={mode}
       onModeChange={setMode}

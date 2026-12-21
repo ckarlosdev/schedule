@@ -19,15 +19,18 @@ import { useIdentity } from './useIdentity'
 import { useMode } from './useMode'
 
 /**
- * `useMode` over `localStorage` key `sq.mode` (design.md Decision 9; my-schedule spec "My week
- * mode" and "Switch between My week and Everyone"). The mode applies only when an employee is
- * chosen; otherwise it is "everyone" and cannot be switched.
+ * `useMode` over `localStorage` key `sq.mode.v2` (base design.md Decision 9, amended by change
+ * quieter-start-and-day-nav Decisions 2 and 6; my-schedule spec "My week mode" and "Switch between
+ * My week and Everyone"). The mode applies only when an employee is chosen; otherwise it is
+ * "everyone" and cannot be switched. Until the user picks a mode it is "everyone", and choosing or
+ * changing the employee never writes it.
  *
  * Catalog: 33 Austin Brandt (Active), 34 Maria Lopez (Active), 40 Terminated Worker (Terminated).
  */
 
 const IDENTITY_KEY = 'sq.identity'
-const MODE_KEY = 'sq.mode'
+const MODE_KEY = 'sq.mode.v2'
+const LEGACY_MODE_KEY = 'sq.mode'
 
 const server = setupServer()
 let requests: RecordedRequest[]
@@ -136,96 +139,114 @@ describe('useMode', () => {
   })
 
   describe('My week mode', () => {
-    it('My week default: with a chosen employee and no stored mode, the mode is "mine"', () => {
+    it('Default mode: with a chosen employee and no stored mode, the mode is "everyone" and can be switched', () => {
       holdCatalog()
       localStorage.setItem(IDENTITY_KEY, '{"employeeId":33}')
 
       const { result } = renderMode()
 
-      expect(result.current.mode).toBe('mine')
+      expect(result.current.mode).toBe('everyone')
       expect(result.current.canToggle).toBe(true)
     })
 
-    it('First visit: choosing an employee switches from "everyone" to "mine" and enables the switch', () => {
+    it('Default mode after choosing an employee: the switch becomes available with "everyone", and no mode is written', () => {
       holdCatalog()
       const { result } = renderIdentityAndMode()
       expect(result.current.mode).toMatchObject({ mode: 'everyone', canToggle: false })
 
       act(() => result.current.identity.chooseEmployee(33))
 
-      expect(result.current.mode).toMatchObject({ mode: 'mine', canToggle: true })
-      expect(localStorage.getItem(MODE_KEY)).toBe('mine')
+      expect(result.current.mode).toMatchObject({ mode: 'everyone', canToggle: true })
+      expect(localStorage.getItem(MODE_KEY)).toBeNull()
+      expect(localStorage.getItem(LEGACY_MODE_KEY)).toBeNull()
     })
 
     it.each([
+      ['a capitalized value', 'Mine'],
       ['a capitalized value', 'Everyone'],
       ['an unknown value', 'all'],
+      ['a JSON string', '"mine"'],
       ['a JSON string', '"everyone"'],
       ['an empty string', ''],
-    ])('an invalid stored mode (%s: %j) is ignored and the default "mine" applies', (_label, raw) => {
+    ])('an invalid stored mode (%s: %j) is ignored and the default "everyone" applies', (_label, raw) => {
       holdCatalog()
       localStorage.setItem(IDENTITY_KEY, '{"employeeId":33}')
       localStorage.setItem(MODE_KEY, raw)
 
       const { result } = renderMode()
 
-      expect(result.current.mode).toBe('mine')
+      expect(result.current.mode).toBe('everyone')
+    })
+
+    it('a "mine" under the legacy key sq.mode is not read', () => {
+      holdCatalog()
+      localStorage.setItem(IDENTITY_KEY, '{"employeeId":33}')
+      localStorage.setItem(LEGACY_MODE_KEY, 'mine')
+
+      const { result } = renderMode()
+
+      expect(result.current.mode).toBe('everyone')
     })
   })
 
   describe('Switch between My week and Everyone', () => {
-    it('Switching to Everyone: setMode stores the plain string and updates the mode', () => {
+    it('Switching to My week, then to Everyone: setMode stores the plain string under sq.mode.v2 and updates the mode', () => {
       holdCatalog()
       localStorage.setItem(IDENTITY_KEY, '{"employeeId":33}')
       const { result } = renderMode()
-
-      act(() => result.current.setMode('everyone'))
-
-      expect(localStorage.getItem(MODE_KEY)).toBe('everyone')
-      expect(result.current.mode).toBe('everyone')
 
       act(() => result.current.setMode('mine'))
 
       expect(localStorage.getItem(MODE_KEY)).toBe('mine')
       expect(result.current.mode).toBe('mine')
+
+      act(() => result.current.setMode('everyone'))
+
+      expect(localStorage.getItem(MODE_KEY)).toBe('everyone')
+      expect(result.current.mode).toBe('everyone')
+      expect(localStorage.getItem(LEGACY_MODE_KEY)).toBeNull()
     })
 
-    it('Mode remembered: after last using "Everyone", reopening the application opens in "Everyone"', async () => {
+    it('Mode remembered: after last using "My week", reopening the application opens in "My week"', async () => {
       serveCatalog()
       localStorage.setItem(IDENTITY_KEY, '{"employeeId":33}')
       const first = renderMode()
-      act(() => first.result.current.setMode('everyone'))
+      act(() => first.result.current.setMode('mine'))
       first.unmount()
 
       const reopened = renderIdentityAndMode()
 
-      expect(reopened.result.current.mode).toMatchObject({ mode: 'everyone', canToggle: true })
-      // Still "everyone" once the catalog has confirmed the employee.
+      expect(reopened.result.current.mode).toMatchObject({ mode: 'mine', canToggle: true })
+      // Still "mine" once the catalog has confirmed the employee.
       await waitFor(() => expect(reopened.result.current.identity.employee?.employeesId).toBe(33))
       expect(reopened.result.current.identity.isValidated).toBe(true)
-      expect(reopened.result.current.mode).toMatchObject({ mode: 'everyone', canToggle: true })
+      expect(reopened.result.current.mode).toMatchObject({ mode: 'mine', canToggle: true })
     })
 
-    it('Changing the employee: picking a different employee sets the mode back to "mine"', async () => {
-      serveCatalog()
-      localStorage.setItem(IDENTITY_KEY, '{"employeeId":33}')
-      localStorage.setItem(MODE_KEY, 'everyone')
-      const { result } = renderIdentityAndMode()
-      await waitFor(() => expect(result.current.identity.employee?.employeesId).toBe(33))
-      expect(result.current.mode.mode).toBe('everyone')
+    it.each([['mine'], ['everyone']] as const)(
+      'Changing the employee: picking a different employee keeps the stored mode (%s)',
+      async (stored) => {
+        serveCatalog()
+        localStorage.setItem(IDENTITY_KEY, '{"employeeId":33}')
+        localStorage.setItem(MODE_KEY, stored)
+        const { result } = renderIdentityAndMode()
+        await waitFor(() => expect(result.current.identity.employee?.employeesId).toBe(33))
+        expect(result.current.mode.mode).toBe(stored)
 
-      act(() => result.current.identity.chooseEmployee(34))
+        act(() => result.current.identity.chooseEmployee(34))
 
-      expect(result.current.mode).toMatchObject({ mode: 'mine', canToggle: true })
-      expect(result.current.identity.identity).toEqual({ employeeId: 34 })
-      expect(localStorage.getItem(MODE_KEY)).toBe('mine')
-    })
+        expect(result.current.mode).toMatchObject({ mode: stored, canToggle: true })
+        expect(result.current.identity.identity).toEqual({ employeeId: 34 })
+        expect(localStorage.getItem(MODE_KEY)).toBe(stored)
+      },
+    )
 
     it('Remembered employee no longer active: once the catalog loads, the mode is "everyone" and cannot be switched', async () => {
       const gate = holdCatalog()
       localStorage.setItem(IDENTITY_KEY, '{"employeeId":40}')
+      localStorage.setItem(MODE_KEY, 'mine')
       const { result } = renderMode()
-      expect(result.current.canToggle).toBe(true)
+      expect(result.current).toMatchObject({ mode: 'mine', canToggle: true })
 
       gate.open()
 
@@ -235,29 +256,31 @@ describe('useMode', () => {
   })
 
   describe('sync', () => {
-    it('two hook instances reading sq.mode stay in sync', () => {
+    it('two hook instances reading sq.mode.v2 stay in sync', () => {
       holdCatalog()
       localStorage.setItem(IDENTITY_KEY, '{"employeeId":33}')
       const wrapper = createWrapper()
       const first = renderMode(wrapper)
       const second = renderMode(wrapper)
 
-      act(() => first.result.current.setMode('everyone'))
+      act(() => first.result.current.setMode('mine'))
+      expect(second.result.current.mode).toBe('mine')
 
-      expect(second.result.current.mode).toBe('everyone')
+      act(() => second.result.current.setMode('everyone'))
+      expect(first.result.current.mode).toBe('everyone')
     })
 
     it('a storage event from another tab updates the mode, including a cleared storage (key null)', () => {
       holdCatalog()
       localStorage.setItem(IDENTITY_KEY, '{"employeeId":33}')
       const { result } = renderMode()
-      expect(result.current.mode).toBe('mine')
+      expect(result.current.mode).toBe('everyone')
 
       act(() => {
-        localStorage.setItem(MODE_KEY, 'everyone')
-        window.dispatchEvent(new StorageEvent('storage', { key: MODE_KEY, newValue: 'everyone' }))
+        localStorage.setItem(MODE_KEY, 'mine')
+        window.dispatchEvent(new StorageEvent('storage', { key: MODE_KEY, newValue: 'mine' }))
       })
-      expect(result.current.mode).toBe('everyone')
+      expect(result.current.mode).toBe('mine')
 
       act(() => {
         localStorage.clear()
@@ -278,7 +301,7 @@ describe('useMode', () => {
       })
 
       expect(result.current.canToggle).toBe(true)
-      expect(result.current.mode).toBe('mine')
+      expect(result.current.mode).toBe('everyone')
     })
   })
 
@@ -294,7 +317,10 @@ describe('useMode', () => {
       const { result } = renderIdentityAndMode()
 
       expect(() => act(() => result.current.identity.chooseEmployee(33))).not.toThrow()
-      expect(result.current.mode).toMatchObject({ mode: 'mine', canToggle: true })
+      expect(result.current.mode).toMatchObject({ mode: 'everyone', canToggle: true })
+
+      expect(() => act(() => result.current.mode.setMode('mine'))).not.toThrow()
+      expect(result.current.mode.mode).toBe('mine')
 
       expect(() => act(() => result.current.mode.setMode('everyone'))).not.toThrow()
       expect(result.current.mode.mode).toBe('everyone')

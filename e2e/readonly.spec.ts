@@ -71,11 +71,11 @@ function formatRequest(request: RecordedRequest): string {
   return `${request.method} ${request.url.pathname}${request.url.search}`
 }
 
-/** Chooses Maria Lopez in "Everyone" mode, so the picker stays closed and both modes are available. */
+/** Chooses Maria Lopez in "Everyone" mode (`sq.mode.v2`), so both modes are available. */
 async function chooseMariaInEveryone(page: Page) {
   await page.addInitScript((employeeId) => {
     window.localStorage.setItem('sq.identity', JSON.stringify({ employeeId }))
-    window.localStorage.setItem('sq.mode', 'everyone')
+    window.localStorage.setItem('sq.mode.v2', 'everyone')
   }, FIXTURE_REFS.myScheduleEmployeeId)
 }
 
