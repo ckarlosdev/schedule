@@ -1,5 +1,5 @@
 import type { IsoDate } from '../../lib/dates'
-import type { Day, JobEntry } from '../../lib/schedule'
+import type { CrewView, Day, JobEntry } from '../../lib/schedule'
 
 /** Props shared by `PhoneSchedule` and `GridSchedule`, so `SchedulePage` wires both the same way. */
 export interface ScheduleContentProps {
@@ -32,4 +32,8 @@ export interface ScheduleContentProps {
   onSelectEntry: (entryId: number) => void
   /** Closes the detail panel. */
   onCloseEntry: () => void
+  /** "All names" or the "+N" summary: phone day view only; the grid ignores it. */
+  crewView: CrewView
+  /** Remembers the crew view (the day view's "All names" switch): phone day view only; the grid ignores it. */
+  onCrewViewChange: (view: CrewView) => void
 }

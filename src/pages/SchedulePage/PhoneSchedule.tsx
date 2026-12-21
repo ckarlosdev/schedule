@@ -39,6 +39,8 @@ export function PhoneSchedule({
   onStepWeek,
   onSelectEntry,
   onCloseEntry,
+  crewView,
+  onCrewViewChange,
 }: ScheduleContentProps) {
   const selectedDay = day === null ? undefined : days.find((candidate) => candidate.date === day)
 
@@ -110,6 +112,8 @@ export function PhoneSchedule({
             highlightIsSelf={highlightIsSelf}
             selectedEntryId={openEntry?.id ?? null}
             onSelectEntry={onSelectEntry}
+            crewView={crewView}
+            onCrewViewChange={onCrewViewChange}
             onPrevious={() => stepDay(-1)}
             onNext={() => stepDay(1)}
             headingRef={headingRef}

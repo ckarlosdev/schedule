@@ -4,6 +4,7 @@ import { ErrorState } from '../../components/molecules/ErrorState'
 import { AppHeader } from '../../components/organisms/AppHeader'
 import { EmployeePicker } from '../../components/organisms/EmployeePicker'
 import { useCatalogs } from '../../hooks/useCatalogs'
+import { useCrewView } from '../../hooks/useCrewView'
 import { useIdentity } from '../../hooks/useIdentity'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { useMode } from '../../hooks/useMode'
@@ -88,6 +89,7 @@ export function SchedulePage() {
   const { jobs, employees } = useCatalogs()
   const { identity, employee, chooseEmployee, skip } = useIdentity()
   const { mode, setMode } = useMode()
+  const [crewView, setCrewView] = useCrewView()
   const picker = useIdentityPicker(chooseEmployee, skip)
   const isWide = useMediaQuery(WIDE_QUERY)
   const today = todayIso()
@@ -157,6 +159,8 @@ export function SchedulePage() {
         onStepWeek={params.stepWeek}
         onSelectEntry={params.openEntry}
         onCloseEntry={params.closeEntry}
+        crewView={crewView}
+        onCrewViewChange={setCrewView}
       />
     )
   }

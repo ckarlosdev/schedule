@@ -7,6 +7,7 @@ import type { ScheduleContentProps } from './types'
  * Tablet/desktop schedule, from 768px (design.md Decision 7): the seven-column `WeekGrid`, with the
  * job detail in the side panel of `SplitPanelLayout`. A `day` parameter only highlights and scrolls
  * to its column. Closing the panel (Escape, overlay, Close button or Back) leaves the grid as it was.
+ * The crew view (`crewView`, `onCrewViewChange`) is for the phone day view only and is ignored here.
  */
 export function GridSchedule({
   days,

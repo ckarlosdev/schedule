@@ -229,6 +229,11 @@ describe('Phone day view and job detail', () => {
     const card = jobCard(agenda, jobNumberOf(JOB_2402_ID))
     expect(card).toHaveTextContent(jobNameOf(JOB_2402_ID))
     expect(card).toHaveTextContent('7:00 AM')
+    // Crew names: "All names" is on by default (change day-view-all-names-and-comments).
+    const cardCrew = within(jobCardContainer(agenda, jobNumberOf(JOB_2402_ID))).getByRole('list')
+    for (const id of MONDAY_2402.employeesIds) {
+      expect(within(cardCrew).getByText(employeeNameOf(id), { exact: false })).toBeInTheDocument()
+    }
 
     const absences = absencesOn(MONDAY)
     const list = within(agenda).getByRole('list', { name: `Absent (${absences.length})` })
@@ -374,6 +379,14 @@ describe('Phone day view: day navigator in the header', () => {
     const cards = within(within(agenda).getByRole('list', { name: 'Jobs' })).getAllByRole('button')
     expect(within(agenda).getAllByRole('button')).toEqual(cards)
     for (const button of cards) expect(button).toHaveAccessibleName(/^(#|Show comment$)/)
+    // The summary line may hold the "All names" switch (change day-view-all-names-and-comments),
+    // which is not a navigation control; it is the day view's only other control, and the only
+    // links are the job addresses.
+    expect(within(agenda).getAllByRole('switch')).toEqual([within(agenda).getByRole('switch', { name: 'All names' })])
+    expect(heading).not.toHaveAccessibleName(/All names/)
+    for (const link of within(agenda).queryAllByRole('link')) {
+      expect(link).toHaveAttribute('href', expect.stringMatching(/^https:\/\/www\.google\.com\/maps\/search\//))
+    }
   })
 
   it('One date on screen (today): the day view shows "Today" and the count; the header has no "Today"', async () => {

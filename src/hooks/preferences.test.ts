@@ -30,6 +30,20 @@ describe('preferences', () => {
     expect(preferences.IDENTITY_STORAGE_KEY).toBe('sq.identity')
   })
 
+  // Change day-view-all-names-and-comments, design.md Decision 5 (the store itself is covered in
+  // useCrewView.test.tsx).
+  it('stores the crew view under sq.crewView; the legacy mode reset leaves it alone', async () => {
+    localStorage.setItem('sq.crewView', 'summary')
+    localStorage.setItem('sq.mode', 'mine')
+
+    const preferences = await loadPreferences()
+
+    expect(preferences.CREW_VIEW_STORAGE_KEY).toBe('sq.crewView')
+    expect(preferences.crewViewStore.key).toBe('sq.crewView')
+    expect(localStorage.getItem('sq.crewView')).toBe('summary')
+    expect(preferences.crewViewStore.get()).toBe('summary')
+  })
+
   describe('Mode remembered by the previous version', () => {
     it('a legacy sq.mode = "mine" is removed on load; sq.identity is kept and the stored mode reads as unset', async () => {
       localStorage.setItem('sq.identity', '{"employeeId":206}')
