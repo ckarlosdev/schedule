@@ -24,6 +24,13 @@ export interface DialogProps {
    * when the dialog opened; pass this when that element may be gone by then (e.g. a re-rendered list).
    */
   returnFocusRef?: RefObject<HTMLElement | null>
+  /**
+   * The element that takes focus when the dialog opens, instead of the first focusable one (Radix's
+   * default, usually the close button). It is focused without scrolling, so content that positions
+   * itself on mount (e.g. a scroll track centered on one item) keeps its position. The element must
+   * be mounted by the time the dialog content is: it should live inside `children`.
+   */
+  initialFocusRef?: RefObject<HTMLElement | null>
 }
 
 const OVERLAY_CLASS: Record<DialogVariant, string> = {
@@ -60,7 +67,8 @@ const TITLE_CLASS: Record<DialogVariant, string> = {
 }
 
 /**
- * Radix dialog with project styling. Focus moves into the dialog and is trapped there; Escape, the
+ * Radix dialog with project styling. Focus moves into the dialog (to `initialFocusRef` when given)
+ * and is trapped there; Escape, the
  * overlay and the close button all close it through `onOpenChange`. On close, focus returns to
  * `returnFocusRef` or to the element that opened it. The close button sits in the top-right corner,
  * so content with its own heading (and `hideTitle`) should leave room for it.
@@ -75,8 +83,17 @@ export function Dialog({
   children,
   className,
   returnFocusRef,
+  initialFocusRef,
 }: DialogProps) {
   const handleCloseAutoFocus = useReturnFocus(open, returnFocusRef)
+  // Radix moves focus in a passive effect after the content mounts, so a ref set by `children` (on
+  // render or in a layout effect) is already filled here. Without the ref, Radix's default applies.
+  const handleOpenAutoFocus = initialFocusRef
+    ? (event: Event) => {
+        event.preventDefault()
+        initialFocusRef.current?.focus({ preventScroll: true })
+      }
+    : undefined
   // Radix warns when the content has no description unless aria-describedby is explicitly undefined.
   const describedBy = description ? {} : { 'aria-describedby': undefined }
 
@@ -92,6 +109,7 @@ export function Dialog({
         />
         <RadixDialog.Content
           {...describedBy}
+          onOpenAutoFocus={handleOpenAutoFocus}
           onCloseAutoFocus={handleCloseAutoFocus}
           className={cx(
             'fixed z-50 flex flex-col bg-surface text-text outline-none',

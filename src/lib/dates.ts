@@ -115,6 +115,24 @@ export function formatWeekdayLong(date: IsoDate): string {
   return format(parseISO(date), 'EEEE')
 }
 
+/** Short month: "2026-12-21" -> "Dec" (the day picker's tiles). */
+export function formatMonthShort(date: IsoDate): string {
+  return format(parseISO(date), 'MMM')
+}
+
+/**
+ * The day picker's tile label for `date`, relative to `today`: "Yesterday", "Today" or "Tomorrow"
+ * for the day before, the day itself and the day after, and otherwise the full weekday
+ * ("Wednesday"). Compares `YYYY-MM-DD` strings built with `addDays`, never `Date` objects, so month
+ * and year boundaries need no special case.
+ */
+export function relativeDayLabel(date: IsoDate, today: IsoDate): string {
+  if (date === today) return 'Today'
+  if (date === addDays(today, -1)) return 'Yesterday'
+  if (date === addDays(today, 1)) return 'Tomorrow'
+  return formatWeekdayLong(date)
+}
+
 /** "2026-12-21" -> "Mon, Dec 21" (the header's day navigator on phones). */
 export function formatWeekdayShortMonthDay(date: IsoDate): string {
   return format(parseISO(date), 'EEE, MMM d')

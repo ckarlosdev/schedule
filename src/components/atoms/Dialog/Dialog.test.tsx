@@ -343,3 +343,111 @@ describe('Dialog focus return', () => {
     })
   })
 })
+
+/**
+ * `initialFocusRef` (change phone-start-day-picker, design.md Decision 4): the dialog focuses the
+ * given element on open instead of Radix's default (the first tabbable element).
+ */
+function InitialFocusHarness({ withRef = true }: { withRef?: boolean }) {
+  const [open, setOpen] = useState(false)
+  const targetRef = useRef<HTMLButtonElement>(null)
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open
+      </button>
+      <Dialog
+        title="Choose a day"
+        open={open}
+        onOpenChange={setOpen}
+        initialFocusRef={withRef ? targetRef : undefined}
+      >
+        <input aria-label="Search employees" />
+        <button type="button">Before</button>
+        <button type="button" ref={targetRef}>
+          Target
+        </button>
+        <button type="button">After</button>
+      </Dialog>
+    </>
+  )
+}
+
+describe('Dialog initialFocusRef', () => {
+  it('focuses the element in `initialFocusRef` when it opens, not the first tabbable one', async () => {
+    const user = userEvent.setup()
+    render(<InitialFocusHarness />)
+
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Target' })).toHaveFocus())
+    expect(screen.getByRole('textbox', { name: 'Search employees' })).not.toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Close' })).not.toHaveFocus()
+  })
+
+  it('focuses the element without scrolling it into view', async () => {
+    const user = userEvent.setup()
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    try {
+      render(<InitialFocusHarness />)
+      await user.click(screen.getByRole('button', { name: 'Open' }))
+      const target = screen.getByRole('button', { name: 'Target' })
+      await waitFor(() => expect(target).toHaveFocus())
+
+      const targetCalls = focus.mock.calls.filter((_, index) => focus.mock.contexts[index] === target)
+      expect(targetCalls).toEqual([[{ preventScroll: true }]])
+    } finally {
+      focus.mockRestore()
+    }
+  })
+
+  it('focuses the element again on every open, and Tab moves on from it', async () => {
+    const user = userEvent.setup()
+    render(<InitialFocusHarness />)
+
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Target' })).toHaveFocus())
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'After' })).toHaveFocus()
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Target' })).toHaveFocus())
+  })
+
+  it('still returns focus to the opener on close', async () => {
+    const user = userEvent.setup()
+    render(<InitialFocusHarness />)
+    const opener = screen.getByRole('button', { name: 'Open' })
+
+    await user.click(opener)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Target' })).toHaveFocus())
+    await user.keyboard('{Escape}')
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => expect(opener).toHaveFocus())
+  })
+
+  it('without `initialFocusRef`, behavior is unchanged: focus goes to the first tabbable element', async () => {
+    const user = userEvent.setup()
+    render(<InitialFocusHarness withRef={false} />)
+
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+
+    await waitFor(() =>
+      expect(screen.getByRole('textbox', { name: 'Search employees' })).toHaveFocus(),
+    )
+    expect(screen.getByRole('button', { name: 'Target' })).not.toHaveFocus()
+  })
+
+  it('logs no warnings with `initialFocusRef`', async () => {
+    const user = userEvent.setup()
+    render(<InitialFocusHarness />)
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Target' })).toHaveFocus())
+    expect(consoleError).not.toHaveBeenCalled()
+    expect(consoleWarn).not.toHaveBeenCalled()
+  })
+})

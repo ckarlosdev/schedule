@@ -39,7 +39,10 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: `pnpm dev --port ${PORT} --strictPort`,
+    // `--bypass-lock`: Vite 8.4+ refuses to start a second dev process with the same root, config and
+    // mode (e.g. a `pnpm dev` already open on 5173). The E2E server is a separate, short-lived
+    // instance on its own port, so it must start alongside it. pnpm appends the flags to `vite`.
+    command: `pnpm dev --port ${PORT} --strictPort --bypass-lock`,
     url: BASE_URL,
     env: { VITE_USE_MOCKS: 'true' },
     reuseExistingServer: false,

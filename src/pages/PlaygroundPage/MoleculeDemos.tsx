@@ -5,6 +5,7 @@ import { CrewMember } from '../../components/molecules/CrewMember'
 import { CrewSummary } from '../../components/molecules/CrewSummary'
 import { DateLabel } from '../../components/molecules/DateLabel'
 import { DayNavigator } from '../../components/molecules/DayNavigator'
+import { DayTile } from '../../components/molecules/DayTile'
 import { EmptyState } from '../../components/molecules/EmptyState'
 import { ErrorState } from '../../components/molecules/ErrorState'
 import { FilterChip } from '../../components/molecules/FilterChip'
@@ -13,7 +14,14 @@ import { MapLink } from '../../components/molecules/MapLink'
 import { SearchField } from '../../components/molecules/SearchField'
 import { SegmentedControl } from '../../components/molecules/SegmentedControl'
 import { WeekNavigator } from '../../components/molecules/WeekNavigator'
-import { addDays, formatWeekdayShortMonthDay } from '../../lib/dates'
+import {
+  addDays,
+  formatDayOfMonth,
+  formatMonthShort,
+  formatWeekdayMonthDay,
+  formatWeekdayShortMonthDay,
+  relativeDayLabel,
+} from '../../lib/dates'
 import { Readout, Variant } from './DemoParts'
 
 const CREW_NAMES = ['Ana R.', 'Ben T.', 'Carla M.', 'Diego S.', 'Eva L.', 'Frank O.', 'Gina P.']
@@ -163,6 +171,47 @@ export function DayNavigatorDemo() {
           />
         </div>
       </Variant>
+    </>
+  )
+}
+
+/** Yesterday, Today, Tomorrow and a plain weekday around the pinned demo day. */
+const DAY_TILE_DATES = [-1, 0, 1, 2].map((offset) => addDays(DEMO_DAY, offset))
+
+/**
+ * Tile widths in the DayPicker track: one third of the track minus two 12px gaps. The track is the
+ * modal (92vw) minus 18px padding on each side: 258px at a 320px viewport, 309px at 375px.
+ */
+const DAY_TILE_WIDTHS = [
+  { viewport: 320, className: 'w-[78px]' },
+  { viewport: 375, className: 'w-[95px]' },
+]
+
+export function DayTileDemo() {
+  const [lastTapped, setLastTapped] = useState('none')
+  return (
+    <>
+      <Readout>today: {DEMO_DAY} | last tapped: {lastTapped}</Readout>
+      {DAY_TILE_WIDTHS.map(({ viewport, className }) => (
+        <Variant key={viewport} label={`tile width in the picker at a ${viewport}px viewport`}>
+          {DAY_TILE_DATES.map((date) => {
+            const label = relativeDayLabel(date, DEMO_DAY)
+            const accessibleName = `${label}, ${formatWeekdayMonthDay(date)}`
+            return (
+              <div key={date} className={className}>
+                <DayTile
+                  label={label}
+                  month={formatMonthShort(date)}
+                  day={formatDayOfMonth(date)}
+                  accessibleName={accessibleName}
+                  isToday={date === DEMO_DAY}
+                  onSelect={() => setLastTapped(`${date} (${accessibleName}, ${viewport}px)`)}
+                />
+              </div>
+            )
+          })}
+        </Variant>
+      ))}
     </>
   )
 }

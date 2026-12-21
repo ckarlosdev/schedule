@@ -31,6 +31,7 @@ import {
   CrewSummaryDemo,
   DateLabelDemo,
   DayNavigatorDemo,
+  DayTileDemo,
   EmptyStateDemo,
   ErrorStateDemo,
   FilterChipDemo,
@@ -45,6 +46,7 @@ import {
   AppHeaderDemo,
   DayAgendaDemo,
   DayColumnDemo,
+  DayPickerDemo,
   DayRowDemo,
   EmployeePickerDemo,
   IdentityMenuDemo,
@@ -140,6 +142,12 @@ const molecules: DemoLevel = {
       title: 'DayNavigator',
       note: 'Header row of the phone day view (no prototype rule). Check at 320px and 375px.',
       Component: DayNavigatorDemo,
+    },
+    {
+      id: 'day-tile',
+      title: 'DayTile',
+      note: 'One date in the day picker (no prototype rule). Check at 320px and 375px: label and date read clearly, today in teal.',
+      Component: DayTileDemo,
     },
     {
       id: 'segmented-control',
@@ -240,6 +248,13 @@ const organisms: DemoLevel = {
       title: 'EmployeePicker',
       note: 'Prototype .picker / .picker-head / .picker-list / .picker-foot. Fixture catalog.',
       Component: EmployeePickerDemo,
+    },
+    {
+      id: 'day-picker',
+      title: 'DayPicker',
+      note:
+        'No prototype rule. Check at 320px and 375px with touch emulation: three tiles, only the center one sharp (the effect follows a swipe), arrows move one date and disable at Nov 23 / Jan 18, a tap on a side tile selects it, Today recenters, Tab centers each tile. Emulate reduced motion: changes are instant.',
+      Component: DayPickerDemo,
     },
     {
       id: 'identity-menu',

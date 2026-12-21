@@ -5,6 +5,7 @@ import { AbsenceList } from '../../components/organisms/AbsenceList'
 import { AppHeader } from '../../components/organisms/AppHeader'
 import { DayAgenda } from '../../components/organisms/DayAgenda'
 import { DayColumn } from '../../components/organisms/DayColumn'
+import { DayPicker } from '../../components/organisms/DayPicker'
 import { DayRow } from '../../components/organisms/DayRow'
 import { EmployeePicker } from '../../components/organisms/EmployeePicker'
 import { IdentityMenu } from '../../components/organisms/IdentityMenu'
@@ -679,6 +680,55 @@ export function EmployeePickerDemo() {
         }}
         onSkip={() => {
           setOutcome('skipped')
+          setOpen(false)
+        }}
+      />
+    </>
+  )
+}
+
+/** Pinned so the demo matches the spec scenarios (Monday, December 21, 2026; range Nov 23 - Jan 18). */
+const PICKER_TODAY = '2026-12-21'
+
+const PICKER_OPENERS: { label: string; initialDate: IsoDate }[] = [
+  { label: 'Open on today', initialDate: PICKER_TODAY },
+  { label: 'Open on Wed, Dec 23', initialDate: '2026-12-23' },
+  { label: 'Open on Feb 10, 2027 (out of range: falls back to today)', initialDate: '2027-02-10' },
+]
+
+export function DayPickerDemo() {
+  const [open, setOpen] = useState(false)
+  const [initialDate, setInitialDate] = useState<IsoDate>(PICKER_TODAY)
+  const [outcome, setOutcome] = useState('none')
+
+  return (
+    <>
+      <Variant label={`today pinned to ${PICKER_TODAY}; Escape, the overlay or the close button call onOpenChange(false)`}>
+        {PICKER_OPENERS.map((opener) => (
+          <Button
+            key={opener.initialDate}
+            onClick={() => {
+              setInitialDate(opener.initialDate)
+              setOpen(true)
+            }}
+          >
+            {opener.label}
+          </Button>
+        ))}
+      </Variant>
+      <Readout>
+        initialDate: {initialDate} | last outcome: {outcome}
+      </Readout>
+      <DayPicker
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next)
+          if (!next) setOutcome('dismissed (onOpenChange false)')
+        }}
+        today={PICKER_TODAY}
+        initialDate={initialDate}
+        onSelect={(date) => {
+          setOutcome(`selected ${date}`)
           setOpen(false)
         }}
       />
