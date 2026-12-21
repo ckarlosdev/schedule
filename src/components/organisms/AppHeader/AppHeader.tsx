@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import type { Employee, Job } from '../../../api/types'
 import hmbLogo from '../../../assets/hmbLogo.png'
 import { cx } from '../../atoms/internal/cx'
+import { DayNavigator } from '../../molecules/DayNavigator'
 import { FilterChip } from '../../molecules/FilterChip'
 import { SegmentedControl, type SegmentedControlOption } from '../../molecules/SegmentedControl'
 import { WeekNavigator } from '../../molecules/WeekNavigator'
@@ -9,12 +10,27 @@ import type { Mode } from '../../../lib/schedule'
 import { IdentityMenu } from '../IdentityMenu'
 import { ScheduleSearch, type SearchSelection } from '../ScheduleSearch'
 
+/** The day navigator's label and actions (see `AppHeaderProps.dayNav`). */
+export interface AppHeaderDayNav {
+  /** The open day, already formatted (e.g. "Mon, Dec 21"). */
+  label: string
+  /** "Week view": back to the week overview. */
+  onBack: () => void
+  onPrevious: () => void
+  onNext: () => void
+}
+
 export interface AppHeaderProps {
   /** The displayed week, already formatted (e.g. "Dec 6 – 12, 2026"). */
   rangeLabel: string
   onPreviousWeek: () => void
   onNextWeek: () => void
   onToday: () => void
+  /**
+   * When set, the navigation row shows the day navigator ("Week view", previous / next day and
+   * this label) in place of the week navigator. The page sets it only on phones with a day open.
+   */
+  dayNav?: AppHeaderDayNav | null
   /** Catalogs for the search suggestions. */
   jobs: readonly Job[]
   employees: readonly Employee[]
@@ -77,9 +93,11 @@ function areasKey(hasSeg: boolean, hasFilter: boolean): keyof typeof PHONE_AREAS
 
 /**
  * The app's top bar (prototype `.app-header` layout): the HM Brandt Demolition logo as the brand, the
- * identity pill, week navigation, search, the "My week" / "Everyone" switch (only with a chosen
- * employee) and the active filter chip (only when a filter is active). One column pair on phones; two rows (plus the filter row) from 768px; one
- * row (plus the filter row) from 1280px.
+ * identity pill, week navigation (or the day navigator, when `dayNav` is set), search, the
+ * "My week" / "Everyone" switch (only with a chosen employee) and the active filter chip (only when
+ * a filter is active). One column pair on phones; two rows (plus the filter row) from 768px; one
+ * row (plus the filter row) from 1280px. The day navigator takes the week navigator's grid area,
+ * so no other part moves (change quieter-start-and-day-nav, design.md Decision 3).
  *
  * It owns the translucent, blurred background and the bottom border; the AppShell layout makes it
  * sticky. The logo is imported from `src/assets/`: any component level may import static files
@@ -90,6 +108,7 @@ export function AppHeader({
   onPreviousWeek,
   onNextWeek,
   onToday,
+  dayNav = null,
   jobs,
   employees,
   onSearchSelect,
@@ -153,14 +172,25 @@ export function AppHeader({
         className="min-w-0 justify-self-end [grid-area:identity]"
       />
 
-      <WeekNavigator
-        rangeLabel={rangeLabel}
-        onPrevious={onPreviousWeek}
-        onNext={onNextWeek}
-        onToday={onToday}
-        // Prototype `.app-header .week-nav .range{min-width:170px}` from 768px.
-        className="[grid-area:nav] md:[&>span]:min-w-[170px]"
-      />
+      {dayNav ? (
+        <DayNavigator
+          dayLabel={dayNav.label}
+          onBack={dayNav.onBack}
+          onPrevious={dayNav.onPrevious}
+          onNext={dayNav.onNext}
+          // min-w-0 lets the grid item shrink below its content, so the day label truncates.
+          className="min-w-0 [grid-area:nav]"
+        />
+      ) : (
+        <WeekNavigator
+          rangeLabel={rangeLabel}
+          onPrevious={onPreviousWeek}
+          onNext={onNextWeek}
+          onToday={onToday}
+          // Prototype `.app-header .week-nav .range{min-width:170px}` from 768px.
+          className="[grid-area:nav] md:[&>span]:min-w-[170px]"
+        />
+      )}
 
       <ScheduleSearch
         jobs={jobs}

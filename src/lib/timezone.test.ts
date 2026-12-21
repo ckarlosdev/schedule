@@ -10,6 +10,7 @@ import {
   formatWeekdayLong,
   formatWeekdayMonthDay,
   formatWeekdayShort,
+  formatWeekdayShortMonthDay,
   formatWeekRange,
   isToday,
   parseIsoDate,
@@ -115,6 +116,7 @@ process.stdout.write(
       monthDayYear: dates.formatMonthDayYear('2026-11-30'),
       weekdayMonthDay: dates.formatWeekdayMonthDay('2026-11-30'),
       fullDate: dates.formatFullDate('2026-11-30'),
+      weekdayShortMonthDay: dates.formatWeekdayShortMonthDay('2026-11-30'),
     },
     days: days.map((day) => ({
       date: day.date,
@@ -134,6 +136,7 @@ const MONDAY_NOV_30_LABELS = {
   monthDayYear: 'November 30, 2026',
   weekdayMonthDay: 'Monday, November 30',
   fullDate: 'Monday, November 30, 2026',
+  weekdayShortMonthDay: 'Mon, Nov 30',
 }
 
 interface ChildResult {
@@ -327,6 +330,7 @@ describe('Preserve calendar dates, in-process under negative UTC offsets', () =>
         monthDayYear: formatMonthDayYear('2026-11-30'),
         weekdayMonthDay: formatWeekdayMonthDay('2026-11-30'),
         fullDate: formatFullDate('2026-11-30'),
+        weekdayShortMonthDay: formatWeekdayShortMonthDay('2026-11-30'),
       }).toEqual(MONDAY_NOV_30_LABELS)
     },
   )

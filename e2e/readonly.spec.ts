@@ -168,7 +168,8 @@ test.describe('Browsing the schedule', () => {
       await browseBothModes(page)
       await browseFilters(page)
 
-      // Day view, then the job detail (bottom sheet); Back closes it, then back to the week.
+      // Day view, then the job detail (bottom sheet); Back closes it, then "Week view" in the header
+      // returns to the week (change quieter-start-and-day-nav).
       await monday.click()
       const agenda = page.getByRole('region', { name: /^Monday/ })
       await expect(agenda).toBeVisible()
@@ -178,7 +179,10 @@ test.describe('Browsing the schedule', () => {
       await expect(sheet.getByRole('list', { name: 'Crew' })).toBeVisible()
       await page.goBack()
       await expect(sheet).toBeHidden()
-      await agenda.getByRole('button', { name: 'Back to week' }).click()
+      await page
+        .getByRole('navigation', { name: 'Day navigation' })
+        .getByRole('button', { name: 'Back to week view', exact: true })
+        .click()
       await expect(monday).toBeVisible()
 
       await goToNextWeek(page, true)

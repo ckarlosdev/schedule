@@ -2,7 +2,14 @@ import { screen, waitFor, within } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { config } from '../../config'
-import { addDays, formatMonthDayYear, formatWeekRange, formatWeekdayMonthDay, type IsoDate } from '../../lib/dates'
+import {
+  addDays,
+  formatFullDate,
+  formatWeekRange,
+  formatWeekdayMonthDay,
+  formatWeekdayShortMonthDay,
+  type IsoDate,
+} from '../../lib/dates'
 import { UNPUBLISHED_DAY_MESSAGE } from '../../lib/schedule'
 import { FIXTURE_REFS } from '../../mocks/fixture'
 import {
@@ -160,7 +167,8 @@ describe('Unpublished day notice (Everyone)', () => {
     for (const number of jobNumbersOn(NEXT_MONDAY)) expect(within(monday).getByText(number)).toBeInTheDocument()
   })
 
-  it('Phone day view: the unpublished Thursday shows the notice and no job cards or absences; day stepping still works', async () => {
+  // Change quieter-start-and-day-nav: the previous / next-day controls are now in the app header.
+  it('Phone day view: the unpublished Thursday shows the notice and no job cards or absences; the header\'s day controls still work', async () => {
     const { user, params } = renderSchedulePage(NEXT_WEEK_URL)
     await user.click(dayRow(await findWeekList(), dayName(UNPUBLISHED_THURSDAY)))
 
@@ -170,23 +178,28 @@ describe('Unpublished day notice (Everyone)', () => {
     expect(within(agenda).queryByRole('list', { name: 'Jobs' })).not.toBeInTheDocument()
     expect(within(agenda).queryByRole('list', { name: /^Absent/ })).not.toBeInTheDocument()
     expect(within(agenda).queryByText('No jobs')).not.toBeInTheDocument()
-    // The subtitle is only the date (design.md Decision 3).
-    expect(within(agenda).getByText(formatMonthDayYear(UNPUBLISHED_THURSDAY))).toBeInTheDocument()
+    // The summary line is only the hidden date: no job count (design.md Decision 4).
+    expect(within(agenda).getByRole('heading', { level: 2 })).toHaveAccessibleName(formatFullDate(UNPUBLISHED_THURSDAY))
     expect(within(agenda).queryByText(/\d+ jobs?$/)).not.toBeInTheDocument()
 
-    // Next day: Friday, also unpublished.
-    await user.click(screen.getByRole('button', { name: 'Next day' }))
+    const dayNav = screen.getByRole('navigation', { name: 'Day navigation' })
+    expect(dayNav).toHaveTextContent(formatWeekdayShortMonthDay(UNPUBLISHED_THURSDAY))
+
+    // Next day from the header: Friday, also unpublished.
+    await user.click(within(dayNav).getByRole('button', { name: 'Next day' }))
     agenda = await screen.findByRole('region', { name: /^Friday/ })
     expect(params().get('day')).toBe(UNPUBLISHED[1])
     expect(within(agenda).getByText(UNPUBLISHED_DAY_MESSAGE)).toBeInTheDocument()
+    expect(dayNav).toHaveTextContent(formatWeekdayShortMonthDay(UNPUBLISHED[1]!))
 
-    // Back two days: Wednesday is published and lists its jobs.
-    await user.click(screen.getByRole('button', { name: 'Previous day' }))
+    // Back two days from the header: Wednesday is published and lists its jobs.
+    await user.click(within(dayNav).getByRole('button', { name: 'Previous day' }))
     await screen.findByRole('region', { name: /^Thursday/ })
-    await user.click(screen.getByRole('button', { name: 'Previous day' }))
+    await user.click(within(dayNav).getByRole('button', { name: 'Previous day' }))
     agenda = await screen.findByRole('region', { name: /^Wednesday/ })
     const wednesday = addDays(UNPUBLISHED_THURSDAY, -1)
     expect(params().get('day')).toBe(wednesday)
+    expect(dayNav).toHaveTextContent(formatWeekdayShortMonthDay(wednesday))
     expect(within(agenda).queryByText(UNPUBLISHED_DAY_MESSAGE)).not.toBeInTheDocument()
     expect(jobCardNumbers(agenda).sort()).toEqual(jobNumbersOn(wednesday))
   })

@@ -1,2 +1,2 @@
 export { AppHeader } from './AppHeader'
-export type { AppHeaderProps } from './AppHeader'
+export type { AppHeaderDayNav, AppHeaderProps } from './AppHeader'

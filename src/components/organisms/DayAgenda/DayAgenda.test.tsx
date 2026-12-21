@@ -13,7 +13,6 @@ const TODAY = '2026-11-30'
 function setup(props: Partial<DayAgendaProps> = {}) {
   const handlers = {
     onSelectEntry: vi.fn(),
-    onBack: vi.fn(),
     onPrevious: vi.fn(),
     onNext: vi.fn(),
   }
@@ -29,18 +28,33 @@ function cards(): HTMLElement[] {
 }
 
 describe('DayAgenda', () => {
-  describe('heading', () => {
-    it('shows the long weekday with a "Today" badge on today, and names the section', () => {
+  // Change quieter-start-and-day-nav, design.md Decision 4: the head is only the summary line.
+  describe('summary line (the day heading)', () => {
+    it('the heading is named by the full date, the "Today" badge and the job count, and names the section', () => {
       setup()
-      const heading = screen.getByRole('heading', { level: 2, name: /^Monday/ })
+      const heading = screen.getByRole('heading', { level: 2 })
+      expect(heading).toHaveAccessibleName('Monday, November 30, 2026 Today 2 jobs')
+      expect(screen.getByRole('region')).toHaveAccessibleName('Monday, November 30, 2026 Today 2 jobs')
+    })
+
+    it('the full date is visually hidden: the header shows the date (sr-only is the behavior)', () => {
+      setup()
+      const heading = screen.getByRole('heading', { level: 2 })
+      expect(within(heading).getByText('Monday, November 30, 2026')).toHaveClass('sr-only')
+    })
+
+    it('shows "Today · N jobs" on today: the badge, a decorative dot and the count', () => {
+      setup()
+      const heading = screen.getByRole('heading', { level: 2 })
       expect(within(heading).getByText('Today')).toBeInTheDocument()
-      expect(screen.getByRole('region', { name: heading.textContent ?? '' })).toBeInTheDocument()
+      expect(within(heading).getByText('2 jobs')).not.toHaveClass('sr-only')
+      expect(within(heading).getByText('·')).toHaveAttribute('aria-hidden', 'true')
     })
 
     it('the day heading is focusable from script only (tabindex -1), and headingRef receives it', async () => {
       const headingRef = createRef<HTMLElement>()
       const { user } = setup({ headingRef })
-      const heading = screen.getByRole('heading', { level: 2, name: /^Monday/ })
+      const heading = screen.getByRole('heading', { level: 2, name: /^Monday, November 30, 2026/ })
       expect(heading).toHaveAttribute('tabindex', '-1')
       expect(headingRef.current).toBe(heading)
       headingRef.current!.focus()
@@ -50,34 +64,52 @@ describe('DayAgenda', () => {
       expect(heading).not.toHaveFocus()
     })
 
-    it('has no "Today" badge on another day', () => {
+    it('has no "Today" badge and no dot on another day: only the count shows', () => {
       setup({ today: '2026-12-02' })
-      expect(screen.getByRole('heading', { level: 2, name: 'Monday' })).toBeInTheDocument()
+      const heading = screen.getByRole('heading', { level: 2 })
+      expect(heading).toHaveAccessibleName('Monday, November 30, 2026 2 jobs')
       expect(screen.queryByText('Today')).not.toBeInTheDocument()
+      expect(within(heading).queryByText('·')).not.toBeInTheDocument()
     })
 
     it.each([
-      ['2 jobs', MONDAY, 'November 30, 2026 · 2 jobs'],
-      ['1 job', makeDay('2026-12-01', [JOB_2402]), 'December 1, 2026 · 1 job'],
-      ['0 jobs', makeDay('2026-12-04'), 'December 4, 2026 · 0 jobs'],
-    ])('shows the date and the job count (%s)', (_, day, line) => {
-      setup({ day })
-      expect(screen.getByText(line)).toBeInTheDocument()
+      ['2 jobs', MONDAY, 'Monday, November 30, 2026 2 jobs'],
+      ['1 job', makeDay('2026-12-01', [JOB_2402]), 'Tuesday, December 1, 2026 1 job'],
+      ['0 jobs', makeDay('2026-12-04'), 'Friday, December 4, 2026 0 jobs'],
+    ])('shows the job count (%s)', (count, day, name) => {
+      setup({ day, today: '2026-12-02' })
+      const heading = screen.getByRole('heading', { level: 2 })
+      expect(within(heading).getByText(count)).toBeInTheDocument()
+      expect(heading).toHaveAccessibleName(name)
+    })
+
+    it('One date on screen: the day view shows no visible date (no weekday title, no date subtitle)', () => {
+      setup()
+      // The only element whose own text holds the day's date or weekday is the hidden full date.
+      const hiddenDate = within(screen.getByRole('heading', { level: 2 })).getByText('Monday, November 30, 2026')
+      expect(screen.getAllByText(/(January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}/)).toEqual([hiddenDate])
+      expect(screen.getAllByText(/\bMonday\b/)).toEqual([hiddenDate])
+      expect(screen.queryAllByText(/\b(Mon|Nov)\b/)).toHaveLength(0)
+      expect(hiddenDate).toHaveClass('sr-only')
     })
   })
 
-  describe('navigation callbacks', () => {
-    it.each([
-      ['Back to week', 'onBack'],
-      ['Previous day', 'onPrevious'],
-      ['Next day', 'onNext'],
-    ] as const)('"%s" calls only %s', async (label, handler) => {
-      const { user, ...handlers } = setup()
-      await user.click(screen.getByRole('button', { name: label }))
-      expect(handlers[handler]).toHaveBeenCalledTimes(1)
-      for (const [name, fn] of Object.entries(handlers)) {
-        if (name !== handler) expect(fn).not.toHaveBeenCalled()
+  describe('no navigation controls (they are in the app header)', () => {
+    it('One date on screen: no "Back to week", "Week view", previous / next day or "Today" button', () => {
+      setup()
+      for (const name of [/back/i, /week view/i, /previous/i, /next/i, /today/i]) {
+        expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
       }
+    })
+
+    it('the only buttons are the job cards', () => {
+      setup()
+      expect(screen.getAllByRole('button')).toEqual(cards())
+    })
+
+    it('an unpublished day has no buttons at all', () => {
+      setup({ day: makeUnpublishedDay('2026-12-03') })
+      expect(screen.queryAllByRole('button')).toHaveLength(0)
     })
   })
 
@@ -252,11 +284,14 @@ describe('DayAgenda', () => {
       expect(screen.queryByText('Hank Lee')).not.toBeInTheDocument()
     })
 
-    it('shows only the date in the subtitle, without the "· N jobs" count', () => {
+    it('the summary line holds only the hidden date: no count and no dot', () => {
       setup({ day: UNPUBLISHED })
-      expect(screen.getByText('December 3, 2026')).toBeInTheDocument()
+      const heading = screen.getByRole('heading', { level: 2 })
+      expect(heading).toHaveAccessibleName('Thursday, December 3, 2026')
+      expect(within(heading).getByText('Thursday, December 3, 2026')).toHaveClass('sr-only')
       expect(screen.queryByText(/·/)).not.toBeInTheDocument()
       expect(screen.queryByText(/\b\d+ jobs?\b/)).not.toBeInTheDocument()
+      expect(screen.getByRole('region')).toHaveAccessibleName('Thursday, December 3, 2026')
     })
 
     it('ignores emptyMessage and hideEmptyWithAbsences: the notice replaces "Not scheduled"', () => {
@@ -265,24 +300,13 @@ describe('DayAgenda', () => {
       expect(screen.queryByText('Not scheduled')).not.toBeInTheDocument()
     })
 
-    it('Today not published: the heading keeps its "Today" badge and the notice shows', () => {
+    it('Today not published: the heading keeps its "Today" badge (no count, no dot) and the notice shows', () => {
       setup({ day: UNPUBLISHED, today: THURSDAY })
-      const heading = screen.getByRole('heading', { level: 2, name: /^Thursday/ })
+      const heading = screen.getByRole('heading', { level: 2 })
+      expect(heading).toHaveAccessibleName('Thursday, December 3, 2026 Today')
       expect(within(heading).getByText('Today')).toBeInTheDocument()
+      expect(within(heading).queryByText('·')).not.toBeInTheDocument()
       expect(screen.getByText(UNPUBLISHED_DAY_MESSAGE)).toBeInTheDocument()
-    })
-
-    it.each([
-      ['Back to week', 'onBack'],
-      ['Previous day', 'onPrevious'],
-      ['Next day', 'onNext'],
-    ] as const)('the controls to move still work: "%s" calls only %s', async (label, handler) => {
-      const { user, ...handlers } = setup({ day: UNPUBLISHED })
-      await user.click(screen.getByRole('button', { name: label }))
-      expect(handlers[handler]).toHaveBeenCalledTimes(1)
-      for (const [name, fn] of Object.entries(handlers)) {
-        if (name !== handler) expect(fn).not.toHaveBeenCalled()
-      }
     })
 
     it('a swipe still changes the day', () => {

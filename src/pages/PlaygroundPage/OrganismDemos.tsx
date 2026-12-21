@@ -19,6 +19,7 @@ import {
   addWeeks,
   formatWeekRange,
   formatWeekdayShort,
+  formatWeekdayShortMonthDay,
   todayIso,
   weekStartOf,
   type IsoDate,
@@ -407,7 +408,6 @@ export function DayAgendaDemo() {
               setSelected(entryId)
               setLastAction(`select entry ${entryId}`)
             }}
-            onBack={() => setLastAction('back')}
             onPrevious={() => step(-1, 'previous')}
             onNext={() => step(1, 'next')}
           />
@@ -653,11 +653,44 @@ export function AppHeaderDemo() {
   const [employeeChosen, setEmployeeChosen] = useState(true)
   const [mode, setMode] = useState<Mode>('mine')
   const [filterLabel, setFilterLabel] = useState<string | null>(null)
+  // The open day when "Day open" is checked (the page passes dayNav only on phones with a day open).
+  const [openDay, setOpenDay] = useState<IsoDate | null>(null)
   const [lastAction, setLastAction] = useState('none')
+
+  const stepDay = (delta: number, action: string) => {
+    if (openDay === null) return
+    const next = addDays(openDay, delta)
+    setOpenDay(next)
+    // Like the page: the displayed week follows the open day.
+    setWeekStart(weekStartOf(next))
+    setLastAction(action)
+  }
+
+  const dayNav =
+    openDay === null
+      ? null
+      : {
+          label: formatWeekdayShortMonthDay(openDay),
+          onBack: () => {
+            setOpenDay(null)
+            setLastAction('week view')
+          },
+          onPrevious: () => stepDay(-1, 'previous day'),
+          onNext: () => stepDay(1, 'next day'),
+        }
 
   return (
     <>
       <div className="flex flex-wrap gap-x-4">
+        <DemoToggle
+          label="Day open (dayNav)"
+          checked={openDay !== null}
+          onChange={(checked) => {
+            const next = checked ? TODAY : null
+            setOpenDay(next)
+            if (next !== null) setWeekStart(weekStartOf(next))
+          }}
+        />
         <DemoToggle label={`Employee chosen (${MARIA_NAME})`} checked={employeeChosen} onChange={setEmployeeChosen} />
         <DemoToggle
           label='Filter active ("Job 2402")'
@@ -666,7 +699,7 @@ export function AppHeaderDemo() {
         />
       </div>
       <Readout>
-        week: {weekStart} | mode: {mode} | filter: {filterLabel ?? 'none'} | last action: {lastAction}
+        week: {weekStart} | day: {openDay ?? 'none'} | mode: {mode} | filter: {filterLabel ?? 'none'} | last action: {lastAction}
       </Readout>
       <Readout>
         Check the arrangement at 360px and 1280px (DevTools device toolbar): the layout follows the viewport, not
@@ -689,6 +722,7 @@ export function AppHeaderDemo() {
               setWeekStart(THIS_WEEK)
               setLastAction('today')
             }}
+            dayNav={dayNav}
             jobs={fixture.jobs}
             employees={fixture.employees}
             onSearchSelect={(selection) => {

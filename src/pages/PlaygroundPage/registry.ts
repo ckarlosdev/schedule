@@ -27,6 +27,7 @@ import {
   CrewMemberDemo,
   CrewSummaryDemo,
   DateLabelDemo,
+  DayNavigatorDemo,
   EmptyStateDemo,
   ErrorStateDemo,
   FilterChipDemo,
@@ -118,6 +119,12 @@ const molecules: DemoLevel = {
       title: 'WeekNavigator',
       note: 'Prototype .week-nav',
       Component: WeekNavigatorDemo,
+    },
+    {
+      id: 'day-navigator',
+      title: 'DayNavigator',
+      note: 'Header row of the phone day view (no prototype rule). Check at 320px and 375px.',
+      Component: DayNavigatorDemo,
     },
     {
       id: 'segmented-control',
@@ -222,7 +229,8 @@ const organisms: DemoLevel = {
     {
       id: 'app-header',
       title: 'AppHeader',
-      note: 'Prototype .app-header layout with the HM Brandt logo. Check at 360px, 768px and 1280px.',
+      note:
+        'Prototype .app-header layout with the HM Brandt logo. Check at 360px, 768px and 1280px; with "Day open" (phones only in the app), at 320px and 375px.',
       Component: AppHeaderDemo,
     },
   ],

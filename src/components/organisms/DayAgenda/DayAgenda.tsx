@@ -1,13 +1,12 @@
 import { useId, type Ref } from 'react'
 import { useSwipeable } from 'react-swipeable'
 import { Badge } from '../../atoms/Badge'
-import { Icon } from '../../atoms/Icon'
-import { IconButton } from '../../atoms/IconButton'
+import { cx } from '../../atoms/internal/cx'
 import { Text } from '../../atoms/Text'
 import { EmptyState } from '../../molecules/EmptyState'
 import { AbsenceList } from '../AbsenceList'
 import { JobCard } from '../JobCard'
-import { formatMonthDayYear, formatWeekdayLong, type IsoDate } from '../../../lib/dates'
+import { formatFullDate, type IsoDate } from '../../../lib/dates'
 import { UNPUBLISHED_DAY_MESSAGE, type Day } from '../../../lib/schedule'
 
 export interface DayAgendaProps {
@@ -36,26 +35,28 @@ export interface DayAgendaProps {
   selectedEntryId?: number | null
   /** Called with the entry ID when a job card is activated. */
   onSelectEntry: (entryId: number) => void
-  /** "Back to week". */
-  onBack: () => void
-  /** "Previous day" button or swipe right. */
+  /** Swipe right (the previous-day button lives in the app header). */
   onPrevious: () => void
-  /** "Next day" button or swipe left. */
+  /** Swipe left (the next-day button lives in the app header). */
   onNext: () => void
   /**
-   * The day heading (weekday title). It is focusable from script (`tabIndex={-1}`, not in the tab
-   * order), so the page can move focus to it when a day opens or changes.
+   * The day heading (the summary line, named by the visually hidden full date). It is focusable from
+   * script (`tabIndex={-1}`, not in the tab order), so the page can move focus to it when a day opens
+   * or changes.
    */
   headingRef?: Ref<HTMLElement>
   className?: string
 }
 
 /**
- * Phone day view (prototype `.agenda`): back / title / previous and next day, a compact `JobCard`
- * per job (or the empty message) and the day's absences. A horizontal touch swipe changes the day;
- * it needs at least 50px, ignores the mouse and never blocks vertical scrolling. An unpublished day
- * shows only the unpublished notice, and its subtitle only the date, without the job count
- * (design.md Decision 3); the header controls and the swipe work as on any other day.
+ * Phone day view (prototype `.agenda`): a summary line, a compact `JobCard` per job (or the empty
+ * message) and the day's absences. The date and the navigation controls are in the app header
+ * (change quieter-start-and-day-nav, design.md Decision 4), so the summary line is the day heading:
+ * a visually hidden full date ("Monday, December 21, 2026"), the "Today" badge when it applies and
+ * the job count ("3 jobs") on published days. A horizontal touch swipe changes the day; it needs at
+ * least 50px, ignores the mouse and never blocks vertical scrolling. An unpublished day shows only
+ * the unpublished notice, without the job count (change brand-light-theme-published-days, design.md
+ * Decision 3); the swipe works as on any other day.
  */
 export function DayAgenda({
   day,
@@ -66,7 +67,6 @@ export function DayAgenda({
   highlightIsSelf = true,
   selectedEntryId = null,
   onSelectEntry,
-  onBack,
   onPrevious,
   onNext,
   headingRef,
@@ -85,38 +85,42 @@ export function DayAgenda({
   const isPublished = day.isPublished
   const jobCount = day.jobs.length
   const showEmpty = jobCount === 0 && !(hideEmptyWithAbsences && day.absences.length > 0)
+  // Whether the summary line shows anything besides the hidden date (not on an unpublished day
+  // that is not today).
+  const hasSummary = isToday || isPublished
 
   return (
     <section {...swipeHandlers} aria-labelledby={headingId} className={className}>
-      {/* Prototype `.agenda-head`. */}
-      <div className="mb-3.5 flex items-center gap-2">
-        <IconButton label="Back to week" onClick={onBack}>
-          <Icon name="chevron-left" />
-        </IconButton>
-        <div className="min-w-0 flex-1">
-          <Text
-            variant="title"
-            id={headingId}
-            ref={headingRef}
-            tabIndex={-1}
-            // The global :focus-visible ring (accent outline) shows when focus arrives by keyboard.
-            className="flex items-center gap-2 rounded-sm"
-          >
-            {formatWeekdayLong(day.date)}
-            {isToday && <Badge tone="today">Today</Badge>}
-          </Text>
-          <Text variant="muted" className="mt-0.5">
-            {formatMonthDayYear(day.date)}
-            {isPublished && ` · ${jobCount} ${jobCount === 1 ? 'job' : 'jobs'}`}
-          </Text>
-        </div>
-        <IconButton label="Previous day" onClick={onPrevious}>
-          <Icon name="chevron-left" />
-        </IconButton>
-        <IconButton label="Next day" onClick={onNext}>
-          <Icon name="chevron-right" />
-        </IconButton>
-      </div>
+      {/*
+       * Prototype `.agenda-head`, reduced to the summary line. The spaces between the parts are
+       * their own text nodes, so the accessible name reads "Monday, December 21, 2026 Today 3 jobs"
+       * (a space inside the sr-only span may be trimmed); the flex gap spaces them on screen and the
+       * dot is decorative. The global :focus-visible ring (accent outline) shows when focus arrives
+       * by keyboard.
+       */}
+      <Text
+        variant="muted"
+        as="h2"
+        id={headingId}
+        ref={headingRef}
+        tabIndex={-1}
+        className={cx('flex items-center gap-1.5 rounded-sm font-semibold', hasSummary && 'mb-3.5')}
+      >
+        <span className="sr-only">{formatFullDate(day.date)}</span>
+        {isToday && (
+          <>
+            {' '}
+            <Badge tone="today">Today</Badge>
+          </>
+        )}
+        {isToday && isPublished && <span aria-hidden="true">·</span>}
+        {isPublished && (
+          <>
+            {' '}
+            <span>{`${jobCount} ${jobCount === 1 ? 'job' : 'jobs'}`}</span>
+          </>
+        )}
+      </Text>
 
       {!isPublished ? (
         <EmptyState icon="clock" message={UNPUBLISHED_DAY_MESSAGE} />

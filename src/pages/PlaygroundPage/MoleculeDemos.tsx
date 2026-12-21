@@ -3,6 +3,7 @@ import { AbsenceItem } from '../../components/molecules/AbsenceItem'
 import { CrewMember } from '../../components/molecules/CrewMember'
 import { CrewSummary } from '../../components/molecules/CrewSummary'
 import { DateLabel } from '../../components/molecules/DateLabel'
+import { DayNavigator } from '../../components/molecules/DayNavigator'
 import { EmptyState } from '../../components/molecules/EmptyState'
 import { ErrorState } from '../../components/molecules/ErrorState'
 import { FilterChip } from '../../components/molecules/FilterChip'
@@ -11,6 +12,7 @@ import { MapLink } from '../../components/molecules/MapLink'
 import { SearchField } from '../../components/molecules/SearchField'
 import { SegmentedControl } from '../../components/molecules/SegmentedControl'
 import { WeekNavigator } from '../../components/molecules/WeekNavigator'
+import { addDays, formatWeekdayShortMonthDay } from '../../lib/dates'
 import { Readout, Variant } from './DemoParts'
 
 const CREW_NAMES = ['Ana R.', 'Ben T.', 'Carla M.', 'Diego S.', 'Eva L.', 'Frank O.', 'Gina P.']
@@ -110,6 +112,54 @@ export function WeekNavigatorDemo() {
             }}
           />
           <Readout>last action: {lastAction}</Readout>
+        </div>
+      </Variant>
+    </>
+  )
+}
+
+/** A fixed start for the DayNavigator demo, so its label is predictable ("Mon, Dec 21"). */
+const DEMO_DAY = '2026-12-21'
+
+export function DayNavigatorDemo() {
+  const [date, setDate] = useState(DEMO_DAY)
+  const [lastAction, setLastAction] = useState('none')
+  const step = (delta: number, action: string) => {
+    setDate((current) => addDays(current, delta))
+    setLastAction(action)
+  }
+  const back = () => setLastAction('week view')
+  return (
+    <>
+      <Readout>date: {date} | last action: {lastAction}</Readout>
+      <Variant label="short label (formatWeekdayShortMonthDay), interactive">
+        <div className="w-full max-w-md">
+          <DayNavigator
+            dayLabel={formatWeekdayShortMonthDay(date)}
+            onBack={back}
+            onPrevious={() => step(-1, 'previous day')}
+            onNext={() => step(1, 'next day')}
+          />
+        </div>
+      </Variant>
+      <Variant label="short label in 296px (the header row's width at a 320px viewport)">
+        <div className="w-[296px] shrink-0 outline-1 outline-border outline-dashed">
+          <DayNavigator
+            dayLabel={formatWeekdayShortMonthDay(date)}
+            onBack={back}
+            onPrevious={() => step(-1, 'previous day')}
+            onNext={() => step(1, 'next day')}
+          />
+        </div>
+      </Variant>
+      <Variant label="long label in 296px: truncates with an ellipsis, never wraps">
+        <div className="w-[296px] shrink-0 outline-1 outline-border outline-dashed">
+          <DayNavigator
+            dayLabel="Wednesday, September 30, 2026"
+            onBack={back}
+            onPrevious={() => setLastAction('previous day (long label)')}
+            onNext={() => setLastAction('next day (long label)')}
+          />
         </div>
       </Variant>
     </>

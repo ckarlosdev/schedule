@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import App from '../../App'
 import { config } from '../../config'
-import { formatWeekdayMonthDay } from '../../lib/dates'
+import { formatFullDate, formatWeekRange, formatWeekdayMonthDay, formatWeekdayShortMonthDay } from '../../lib/dates'
 import { swipe } from '../../test/swipe'
 import {
   DESKTOP_WIDTH,
@@ -51,6 +51,11 @@ const PANEL_2402 = `#${jobNumberOf(JOB_2402_ID)} ${jobNameOf(JOB_2402_ID)}`
 
 function rangeLabel() {
   return within(screen.getByRole('navigation', { name: 'Week navigation' })).getByText(/\d{4}$/)
+}
+
+/** The header's day navigator (phones with a day open; change quieter-start-and-day-nav). */
+function dayNav() {
+  return screen.getByRole('navigation', { name: 'Day navigation' })
 }
 
 describe('Sunday-to-Saturday week', () => {
@@ -236,10 +241,10 @@ describe('Phone day view and job detail', () => {
     expect(history.index).toBe(1)
   })
 
-  it('"Back to week" returns to the week overview through history', async () => {
+  it('"Week view" in the header returns to the week overview through history', async () => {
     const { user, history } = renderSchedulePage('/')
     await user.click(dayRow(await findWeekList(), MONDAY_NAME))
-    await user.click(screen.getByRole('button', { name: 'Back to week' }))
+    await user.click(within(dayNav()).getByRole('button', { name: 'Back to week view' }))
     expect(await findWeekList()).toBeInTheDocument()
     expect(history.index).toBe(0)
   })
@@ -251,24 +256,26 @@ describe('Phone day view and job detail', () => {
     expect(await findWeekList()).toBeInTheDocument()
   })
 
-  it('Moving between days: "Next day" on Saturday shows the following Sunday and advances the week', async () => {
+  it('Moving between days: the header\'s "Next day" on Saturday shows the following Sunday, the header reads it, and the week advances', async () => {
     const { user, params, history } = renderSchedulePage('/')
     await user.click(dayRow(await findWeekList(), formatWeekdayMonthDay(SATURDAY)))
-    expect(screen.getByRole('region', { name: /Saturday/ })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: /^Saturday/ })).toBeInTheDocument()
+    expect(dayNav()).toHaveTextContent(formatWeekdayShortMonthDay(SATURDAY))
     const indexBefore = history.index
 
-    await user.click(screen.getByRole('button', { name: 'Next day' }))
-    const sunday = await screen.findByRole('region', { name: /Sunday/ })
-    expect(sunday).toHaveTextContent('December 6, 2026')
-    expect(rangeLabel()).toHaveTextContent('Dec 6 - Dec 12, 2026')
+    await user.click(within(dayNav()).getByRole('button', { name: 'Next day' }))
+    const sunday = await screen.findByRole('region', { name: /^Sunday/ })
+    expect(sunday).toHaveAccessibleName(/^Sunday, December 6, 2026\b/)
+    expect(within(dayNav()).getByText('Sun, Dec 6')).toBeInTheDocument()
     expect(params().get('day')).toBe('2026-12-06')
     expect(params().get('week')).toBe('2026-12-06')
     // Stepping days replaces the entry.
     expect(history.index).toBe(indexBefore)
 
-    await user.click(screen.getByRole('button', { name: 'Previous day' }))
-    expect(await screen.findByRole('region', { name: /Saturday/ })).toHaveTextContent('December 5, 2026')
-    expect(rangeLabel()).toHaveTextContent('Nov 29 - Dec 5, 2026')
+    await user.click(within(dayNav()).getByRole('button', { name: 'Previous day' }))
+    expect(await screen.findByRole('region', { name: /^Saturday, December 5, 2026/ })).toBeInTheDocument()
+    expect(within(dayNav()).getByText('Sat, Dec 5')).toBeInTheDocument()
+    expect(params().get('week')).toBe('2026-11-29')
   })
 
   it('Full job detail: tapping a job opens the sheet with its crew; Close keeps the day view', async () => {
@@ -325,6 +332,155 @@ describe('Phone day view and job detail', () => {
     expect(history.index).toBe(0)
     expect(history.location.pathname).toBe('/')
     expect(params().get('entry')).toBeNull()
+  })
+})
+
+// Change quieter-start-and-day-nav (schedule-browsing delta "Phone day view" and "Week navigation";
+// design.md Decision 3): on phones with a day open, the header's nav row is the day navigator.
+describe('Phone day view: day navigator in the header', () => {
+  it('One date on screen: the header shows "Week view", the short date and previous / next day, without the week range or "Today"', async () => {
+    const { user } = renderSchedulePage('/')
+    await user.click(dayRow(await findWeekList(), MONDAY_NAME))
+
+    const nav = dayNav()
+    expect(within(screen.getByRole('banner')).getByRole('navigation', { name: 'Day navigation' })).toBe(nav)
+    expect(within(nav).getByRole('button', { name: 'Back to week view' })).toHaveTextContent('Week view')
+    expect(within(nav).getByText('Mon, Nov 30')).toHaveAttribute('aria-live', 'polite')
+    expect(within(nav).getByRole('button', { name: 'Previous day' })).toBeInTheDocument()
+    expect(within(nav).getByRole('button', { name: 'Next day' })).toBeInTheDocument()
+
+    expect(screen.queryByRole('navigation', { name: 'Week navigation' })).not.toBeInTheDocument()
+    expect(screen.queryByText(formatWeekRange(MONDAY))).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Today' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Previous week' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Next week' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Today')).not.toBeInTheDocument()
+  })
+
+  it('One date on screen: the day view shows the number of jobs, and no other date or navigation controls', async () => {
+    const { user } = renderSchedulePage('/')
+    await user.click(dayRow(await findWeekList(), MONDAY_NAME))
+    const agenda = screen.getByRole('region', { name: /^Monday/ })
+    const heading = within(agenda).getByRole('heading', { level: 2 })
+    const count = schedulesOn(MONDAY).length
+
+    expect(heading).toHaveAccessibleName(`${formatFullDate(MONDAY)} ${count} jobs`)
+    expect(within(heading).getByText(`${count} jobs`)).toBeInTheDocument()
+    // The full date is only for screen readers; nothing else in the day view shows a date.
+    const hiddenDate = within(heading).getByText(formatFullDate(MONDAY))
+    expect(hiddenDate).toHaveClass('sr-only')
+    expect(within(agenda).getAllByText(/November 30|Nov 30/)).toEqual([hiddenDate])
+    // The only buttons in the day view are its job cards.
+    const cards = within(within(agenda).getByRole('list', { name: 'Jobs' })).getAllByRole('button')
+    expect(within(agenda).getAllByRole('button')).toEqual(cards)
+  })
+
+  it('One date on screen (today): the day view shows "Today" and the count; the header has no "Today"', async () => {
+    const { user } = renderSchedulePage('/')
+    await user.click(dayRow(await findWeekList(), formatWeekdayMonthDay(TODAY)))
+    const agenda = screen.getByRole('region', { name: /^Wednesday/ })
+    const count = schedulesOn(TODAY).length
+    const heading = within(agenda).getByRole('heading', { level: 2 })
+    expect(heading).toHaveAccessibleName(`${formatFullDate(TODAY)} Today ${count} ${count === 1 ? 'job' : 'jobs'}`)
+    expect(within(heading).getByText('Today')).toBeInTheDocument()
+    expect(within(dayNav()).getByText('Wed, Dec 2')).toBeInTheDocument()
+    // "Today" appears once on screen: the badge in the day view, not a header control.
+    expect(screen.getAllByText('Today')).toEqual([within(heading).getByText('Today')])
+    expect(within(screen.getByRole('banner')).queryByRole('button', { name: 'Today' })).not.toBeInTheDocument()
+  })
+
+  it('Returning to the week overview: "Week view" shows that day\'s week, and the header shows its range again', async () => {
+    const { user, params } = renderSchedulePage('/')
+    await user.click(dayRow(await findWeekList(), formatWeekdayMonthDay(SATURDAY)))
+    // Into the next week from the header: Sunday, December 6.
+    await user.click(within(dayNav()).getByRole('button', { name: 'Next day' }))
+    await screen.findByRole('region', { name: /^Sunday/ })
+
+    await user.click(within(dayNav()).getByRole('button', { name: 'Back to week view' }))
+    const list = await findWeekList()
+    expect(dayRow(list, 'Sunday, December 6')).toBeInTheDocument()
+    expect(dayRow(list, 'Saturday, December 12')).toBeInTheDocument()
+    expect(rangeLabel()).toHaveTextContent('Dec 6 - Dec 12, 2026')
+    expect(screen.getByRole('button', { name: 'Today' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Day navigation' })).not.toBeInTheDocument()
+    expect(params().get('day')).toBeNull()
+    expect(params().get('week')).toBe('2026-12-06')
+  })
+
+  it('Returning to the week overview (same week): the header reads Nov 29 - Dec 5, 2026 again', async () => {
+    const { user } = renderSchedulePage('/')
+    await user.click(dayRow(await findWeekList(), MONDAY_NAME))
+    expect(screen.queryByRole('navigation', { name: 'Week navigation' })).not.toBeInTheDocument()
+    await user.click(within(dayNav()).getByRole('button', { name: 'Back to week view' }))
+    await findWeekList()
+    expect(rangeLabel()).toHaveTextContent('Nov 29 - Dec 5, 2026')
+  })
+
+  it('the header label follows the day when the day view is swiped', async () => {
+    const { user } = renderSchedulePage('/')
+    await user.click(dayRow(await findWeekList(), MONDAY_NAME))
+    swipe(screen.getByRole('region', { name: /^Monday/ }), -200)
+    expect(await screen.findByRole('region', { name: /^Tuesday/ })).toBeInTheDocument()
+    expect(within(dayNav()).getByText('Tue, Dec 1')).toBeInTheDocument()
+  })
+
+  it('a deep link with ?day= shows the day navigator on a phone', async () => {
+    renderSchedulePage(`/?week=2026-11-29&day=${FRIDAY}`)
+    expect(await screen.findByRole('region', { name: /^Friday/ })).toBeInTheDocument()
+    expect(within(dayNav()).getByText(formatWeekdayShortMonthDay(FRIDAY))).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Week navigation' })).not.toBeInTheDocument()
+  })
+
+  it('while the week loads, the header already shows the day navigator', async () => {
+    renderSchedulePage(`/?week=2026-11-29&day=${MONDAY}`)
+    expect(screen.getByRole('status', { name: 'Loading schedule' })).toBeInTheDocument()
+    expect(within(dayNav()).getByText('Mon, Nov 30')).toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: /^Monday/ })).toBeInTheDocument()
+  })
+
+  it('in the error state, the day navigator shows and its controls work (they only change the URL)', async () => {
+    const { user, params } = renderSchedulePage(`/?week=2026-11-29&day=${MONDAY}`, {
+      handlers: [http.get(SCHEDULES_URL, () => HttpResponse.json({ message: 'boom' }, { status: 500 }))],
+    })
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't load the schedule.")
+    expect(within(dayNav()).getByText('Mon, Nov 30')).toBeInTheDocument()
+
+    await user.click(within(dayNav()).getByRole('button', { name: 'Next day' }))
+    expect(params().get('day')).toBe('2026-12-01')
+    expect(within(dayNav()).getByText('Tue, Dec 1')).toBeInTheDocument()
+
+    await user.click(within(dayNav()).getByRole('button', { name: 'Back to week view' }))
+    expect(params().get('day')).toBeNull()
+    expect(rangeLabel()).toHaveTextContent('Nov 29 - Dec 5, 2026')
+  })
+
+  it.each([
+    ['768px', 768],
+    ['1280px', DESKTOP_WIDTH],
+  ])('Week range on a wide screen with a day selected (%s): the header shows the week range, previous / next week and "Today"', async (_, width) => {
+    renderSchedulePage(`/?week=2026-11-29&day=${FRIDAY}`, { width })
+    await screen.findByRole('region', { name: formatWeekdayMonthDay(FRIDAY) })
+    const nav = screen.getByRole('navigation', { name: 'Week navigation' })
+    expect(rangeLabel()).toHaveTextContent('Nov 29 - Dec 5, 2026')
+    expect(within(nav).getByRole('button', { name: 'Previous week' })).toBeInTheDocument()
+    expect(within(nav).getByRole('button', { name: 'Next week' })).toBeInTheDocument()
+    expect(within(nav).getByRole('button', { name: 'Today' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Day navigation' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Back to week view' })).not.toBeInTheDocument()
+  })
+
+  it('Week range on a wide screen with a day selected: resizing across 768px swaps the navigators live', async () => {
+    renderSchedulePage(`/?week=2026-11-29&day=${FRIDAY}`, { width: 767 })
+    await screen.findByRole('region', { name: /^Friday/ })
+    expect(within(dayNav()).getByText(formatWeekdayShortMonthDay(FRIDAY))).toBeInTheDocument()
+
+    setViewportWidth(768)
+    expect(rangeLabel()).toHaveTextContent('Nov 29 - Dec 5, 2026')
+    expect(screen.queryByRole('navigation', { name: 'Day navigation' })).not.toBeInTheDocument()
+
+    setViewportWidth(767)
+    expect(within(dayNav()).getByText(formatWeekdayShortMonthDay(FRIDAY))).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Week navigation' })).not.toBeInTheDocument()
   })
 })
 
@@ -397,7 +553,13 @@ describe('View state in the URL', () => {
     const sheet = await screen.findByRole('dialog', { name: PANEL_2402 })
     expect(within(sheet).getByRole('list', { name: 'Crew' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: /Monday/, hidden: true })).toBeInTheDocument()
-    expect(rangeLabel()).toHaveTextContent('Nov 29 - Dec 5, 2026')
+    // A phone with a day open: the header shows the day navigator, not the week range.
+    expect(
+      within(screen.getByRole('navigation', { name: 'Day navigation', hidden: true })).getByText(
+        formatWeekdayShortMonthDay(MONDAY),
+      ),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Week navigation', hidden: true })).not.toBeInTheDocument()
   })
 
   it.each([

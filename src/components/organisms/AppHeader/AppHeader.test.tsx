@@ -101,6 +101,74 @@ describe('AppHeader', () => {
     expect(within(nav).getByText('Dec 6 – 12, 2026')).toBeInTheDocument()
   })
 
+  // schedule-browsing delta "Phone day view" / "Week navigation" (design.md Decision 3).
+  describe('day navigator (dayNav)', () => {
+    function dayNavHandlers() {
+      return { onBack: vi.fn(), onPrevious: vi.fn(), onNext: vi.fn() }
+    }
+
+    it.each([
+      ['omitted', {}],
+      ['null', { dayNav: null }],
+    ] as const)('without dayNav (%s): the week navigator shows, and no day navigator', (_, props) => {
+      renderHeader(props)
+      const nav = screen.getByRole('navigation', { name: 'Week navigation' })
+      expect(within(nav).getByText('Dec 6 – 12, 2026')).toBeInTheDocument()
+      expect(within(nav).getByRole('button', { name: 'Previous week' })).toBeInTheDocument()
+      expect(within(nav).getByRole('button', { name: 'Next week' })).toBeInTheDocument()
+      expect(within(nav).getByRole('button', { name: 'Today' })).toBeInTheDocument()
+      expect(screen.queryByRole('navigation', { name: 'Day navigation' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Back to week view' })).not.toBeInTheDocument()
+    })
+
+    it('One date on screen: with dayNav, the nav row shows "Week view", the day label and previous / next day, without the week range or "Today"', () => {
+      renderHeader({ dayNav: { label: 'Mon, Dec 21', ...dayNavHandlers() } })
+      const banner = screen.getByRole('banner')
+      const nav = within(banner).getByRole('navigation', { name: 'Day navigation' })
+      expect(within(nav).getByRole('button', { name: 'Back to week view' })).toHaveTextContent('Week view')
+      expect(within(nav).getByRole('button', { name: 'Previous day' })).toBeInTheDocument()
+      expect(within(nav).getByRole('button', { name: 'Next day' })).toBeInTheDocument()
+      expect(within(nav).getByText('Mon, Dec 21')).toHaveAttribute('aria-live', 'polite')
+
+      expect(screen.queryByRole('navigation', { name: 'Week navigation' })).not.toBeInTheDocument()
+      expect(screen.queryByText('Dec 6 – 12, 2026')).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Today' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Previous week' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Next week' })).not.toBeInTheDocument()
+    })
+
+    it('with dayNav, no other part changes: brand, identity, search, mode switch and filter chip stay', () => {
+      renderHeader({ dayNav: { label: 'Mon, Dec 21', ...dayNavHandlers() }, filterLabel: 'Job 2402' })
+      const banner = screen.getByRole('banner')
+      expect(within(banner).getByRole('heading', { level: 1 })).toHaveAccessibleName('HM Brandt Demolition Schedule')
+      expect(within(banner).getByRole('button', { name: 'Identity: Austin Brandt' })).toBeInTheDocument()
+      expect(within(banner).getByRole('combobox', { name: 'Search job or employee' })).toBeInTheDocument()
+      expect(within(banner).getByRole('radiogroup', { name: 'Schedule mode' })).toBeInTheDocument()
+      expect(within(banner).getByRole('button', { name: 'Clear filter' })).toBeInTheDocument()
+    })
+
+    it('the day navigator takes the week navigator\'s grid area (nav)', () => {
+      renderHeader({ dayNav: { label: 'Mon, Dec 21', ...dayNavHandlers() } })
+      // No ARIA equivalent: the grid area is what keeps every other part in place.
+      expect(screen.getByRole('navigation', { name: 'Day navigation' })).toHaveClass('[grid-area:nav]')
+    })
+
+    it.each([
+      ['Back to week view', 'onBack'],
+      ['Previous day', 'onPrevious'],
+      ['Next day', 'onNext'],
+    ] as const)('"%s" calls only dayNav.%s (no header callback)', async (name, handler) => {
+      const day = dayNavHandlers()
+      const { user, ...handlers } = renderHeader({ dayNav: { label: 'Mon, Dec 21', ...day } })
+      await user.click(screen.getByRole('button', { name }))
+      expect(day[handler]).toHaveBeenCalledTimes(1)
+      for (const [key, fn] of Object.entries(day)) {
+        if (key !== handler) expect(fn, key).not.toHaveBeenCalled()
+      }
+      expectOnlyCalled(handlers, '')
+    })
+  })
+
   it('shows the search field and the identity menu', () => {
     renderHeader()
     expect(screen.getByRole('combobox', { name: 'Search job or employee' })).toBeInTheDocument()

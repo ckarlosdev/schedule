@@ -9,7 +9,7 @@ import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { useMode } from '../../hooks/useMode'
 import { useScheduleParams } from '../../hooks/useScheduleParams'
 import { useWeekData } from '../../hooks/useWeekData'
-import { formatWeekRange, todayIso } from '../../lib/dates'
+import { formatWeekRange, formatWeekdayShortMonthDay, todayIso } from '../../lib/dates'
 import { jobNumberLabel } from '../../lib/names'
 import type { JobEntry } from '../../lib/schedule'
 import { GridSchedule } from './GridSchedule'
@@ -98,12 +98,27 @@ export function SchedulePage() {
   )
   const panelEntry = usePanelEntry(view.openEntry)
 
+  // On phones with a day open, the header shows the day navigator instead of the week's (change
+  // quieter-start-and-day-nav, design.md Decision 3). `day` always lies inside `week`, so this also
+  // holds while loading or after an error. The chevrons call stepDay directly: focus stays on them,
+  // as they remain mounted (Decision 5).
+  const dayNav =
+    !isWide && day !== null
+      ? {
+          label: formatWeekdayShortMonthDay(day),
+          onBack: params.closeDay,
+          onPrevious: () => params.stepDay(-1),
+          onNext: () => params.stepDay(1),
+        }
+      : null
+
   const header = (
     <AppHeader
       rangeLabel={formatWeekRange(week)}
       onPreviousWeek={() => params.stepWeek(-1)}
       onNextWeek={() => params.stepWeek(1)}
       onToday={params.goToToday}
+      dayNav={dayNav}
       jobs={jobs}
       employees={employees}
       onSearchSelect={params.setSearchFilter}
@@ -138,7 +153,6 @@ export function SchedulePage() {
         panelEntry={panelEntry}
         panelTitle={panelEntry ? `${jobNumberLabel(panelEntry.number)} ${panelEntry.name}` : ''}
         onSelectDay={params.openDay}
-        onCloseDay={params.closeDay}
         onStepDay={params.stepDay}
         onStepWeek={params.stepWeek}
         onSelectEntry={params.openEntry}

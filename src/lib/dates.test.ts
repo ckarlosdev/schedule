@@ -9,6 +9,7 @@ import {
   formatWeekdayLong,
   formatWeekdayMonthDay,
   formatWeekdayShort,
+  formatWeekdayShortMonthDay,
   formatWeekRange,
   isToday,
   parseIsoDate,
@@ -237,6 +238,22 @@ describe('Day labels (rows, columns, agenda and job detail)', () => {
     expect(formatMonthDayYear(date)).toBe(monthDayYear)
     expect(formatWeekdayMonthDay(date)).toBe(weekdayMonthDay)
     expect(formatFullDate(date)).toBe(full)
+  })
+})
+
+// Phone day view (change quieter-start-and-day-nav): the header's day navigator label.
+describe('Day navigator label: formatWeekdayShortMonthDay', () => {
+  it.each([
+    ['2026-12-21', 'Mon, Dec 21'],
+    ['2026-11-29', 'Sun, Nov 29'],
+    ['2026-12-05', 'Sat, Dec 5'],
+    ['2026-12-06', 'Sun, Dec 6'],
+    ['2027-01-01', 'Fri, Jan 1'],
+    ['2028-02-29', 'Tue, Feb 29'],
+    ['2026-03-08', 'Sun, Mar 8'],
+    ['2026-11-01', 'Sun, Nov 1'],
+  ])('%s -> %j', (date, label) => {
+    expect(formatWeekdayShortMonthDay(date)).toBe(label)
   })
 })
 

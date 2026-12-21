@@ -115,6 +115,11 @@ export function formatWeekdayLong(date: IsoDate): string {
   return format(parseISO(date), 'EEEE')
 }
 
+/** "2026-12-21" -> "Mon, Dec 21" (the header's day navigator on phones). */
+export function formatWeekdayShortMonthDay(date: IsoDate): string {
+  return format(parseISO(date), 'EEE, MMM d')
+}
+
 /** "2026-11-30" -> "November 30, 2026". */
 export function formatMonthDayYear(date: IsoDate): string {
   return format(parseISO(date), 'MMMM d, yyyy')

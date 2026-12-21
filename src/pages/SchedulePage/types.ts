@@ -24,9 +24,7 @@ export interface ScheduleContentProps {
   panelTitle: string
   /** Push: opens a day (phone). */
   onSelectDay: (date: IsoDate) => void
-  /** Closes the day view (phone). */
-  onCloseDay: () => void
-  /** Replace: moves the open day by `delta` days (phone). */
+  /** Replace: moves the open day by `delta` days (phone swipe; the header's chevrons use the page's). */
   onStepDay: (delta: number) => void
   /** Replace: moves the week by `delta` weeks (phone swipe). */
   onStepWeek: (delta: number) => void

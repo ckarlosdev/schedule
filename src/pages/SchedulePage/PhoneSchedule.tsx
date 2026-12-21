@@ -11,11 +11,16 @@ import type { ScheduleContentProps } from './types'
  * `day` parameter, that day's agenda (`DayAgenda`); the job detail opens in the bottom sheet of
  * `DrillDownLayout`. An `entry` without a `day` (a shared link) opens the sheet over the week.
  *
+ * The day's controls ("Week view", previous / next day) are in the app header, which the page
+ * builds (change quieter-start-and-day-nav, design.md Decisions 3 and 5); the agenda keeps the swipe.
+ *
  * Opening a day unmounts the week list (and going back unmounts the day), so focus is moved by hand:
  * - a day opens (click, keyboard, URL): to the day heading;
- * - the day changes (previous / next, swipe): to the new heading, only if focus was in the agenda;
- * - back to the week (Back control, browser Back): to the row of the day that was open, unless
- *   focus already sits on something else that is still on the page (e.g. the header).
+ * - the day changes: to the new heading only if focus was in the agenda (a swipe after focusing a
+ *   card). The header's day chevrons are outside the agenda and stay mounted, so they keep focus;
+ * - back to the week ("Week view", browser Back): to the row of the day that was open, unless focus
+ *   already sits on something else that is still on the page. "Week view" unmounts with the day
+ *   navigator, so focus is lost and goes to the row.
  * Nothing moves on the first render, so a page load or a shared link keeps the browser's focus.
  */
 export function PhoneSchedule({
@@ -30,7 +35,6 @@ export function PhoneSchedule({
   panelEntry,
   panelTitle,
   onSelectDay,
-  onCloseDay,
   onStepDay,
   onStepWeek,
   onSelectEntry,
@@ -46,7 +50,7 @@ export function PhoneSchedule({
   const agendaRef = useRef<HTMLDivElement>(null)
   const headingRef = useRef<HTMLElement>(null)
   const dayRows = useRef(new Map<IsoDate, HTMLButtonElement>())
-  // Set when previous / next day (button or swipe) is used while focus is inside the agenda.
+  // Set when the day is swiped while focus is inside the agenda.
   const focusWasInAgenda = useRef(false)
 
   const setDayRow = useCallback((date: IsoDate, element: HTMLButtonElement | null) => {
@@ -57,6 +61,7 @@ export function PhoneSchedule({
     }
   }, [])
 
+  // For the swipe only: the header's chevrons call the page's stepDay directly.
   const stepDay = (delta: number) => {
     // Read now: a focused job card of the old day is gone by the time the new day renders.
     focusWasInAgenda.current = agendaRef.current?.contains(document.activeElement) ?? false
@@ -105,7 +110,6 @@ export function PhoneSchedule({
             highlightIsSelf={highlightIsSelf}
             selectedEntryId={openEntry?.id ?? null}
             onSelectEntry={onSelectEntry}
-            onBack={onCloseDay}
             onPrevious={() => stepDay(-1)}
             onNext={() => stepDay(1)}
             headingRef={headingRef}
