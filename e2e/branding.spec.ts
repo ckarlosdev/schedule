@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { addDays, formatWeekdayMonthDay, todayIso, weekStartOf } from '../src/lib/dates'
 import { FIXTURE_REFS } from '../src/mocks/fixture'
+import { dismissDayPicker } from './dayPicker'
 
 /**
  * Happy paths of change brand-light-theme-published-days, group 1 (tasks.md 1.6; app-branding spec),
@@ -19,11 +20,11 @@ const WEEK_START = weekStartOf(todayIso())
 const MONDAY = formatWeekdayMonthDay(addDays(WEEK_START, 1))
 const LOGO_ASPECT = 767 / 251
 
-/** Chooses Maria Lopez in "Everyone" mode, so the picker stays closed and her highlights show. */
+/** Chooses Maria Lopez in "Everyone" mode (`sq.mode.v2`), so the mode switch and her highlights show. */
 async function chooseMariaInEveryone(page: Page) {
   await page.addInitScript((employeeId) => {
     window.localStorage.setItem('sq.identity', JSON.stringify({ employeeId }))
-    window.localStorage.setItem('sq.mode', 'everyone')
+    window.localStorage.setItem('sq.mode.v2', 'everyone')
   }, FIXTURE_REFS.myScheduleEmployeeId)
 }
 
@@ -42,10 +43,21 @@ async function waitForWeek(page: Page, isMobile: boolean) {
   return monday
 }
 
-/** Waits until no CSS animation or transition is running (sheet slide-in, scrim fade). */
+/**
+ * Waits until no finite CSS animation or transition is running (sheet slide-in, scrim fade). Infinite
+ * ones never end and are skipped: the comment icon's halo pulses for as long as the card is shown
+ * (change day-view-all-names-and-comments, design.md Decision 7).
+ */
 async function waitForAnimations(page: Page) {
   await expect
-    .poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length))
+    .poll(() =>
+      page.evaluate(
+        () =>
+          document
+            .getAnimations()
+            .filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations !== Infinity).length,
+      ),
+    )
     .toBe(0)
 }
 
@@ -69,8 +81,10 @@ test.describe('app branding', () => {
     await chooseMariaInEveryone(page)
   })
 
-  test('Company logo in the header: the HM Brandt Demolition logo is visible and undistorted', async ({ page }) => {
+  test('Company logo in the header: the HM Brandt Demolition logo is visible and undistorted', async ({ page, isMobile }) => {
     await page.goto('/')
+    // Phones open the day picker on load (change phone-start-day-picker); the header is behind it.
+    if (isMobile) await dismissDayPicker(page)
 
     const banner = page.getByRole('banner')
     const logo = banner.getByRole('img', { name: 'HM Brandt Demolition' })
@@ -92,6 +106,7 @@ test.describe('app branding', () => {
 
   test('Accessibility check: the week view has no color-contrast violations', async ({ page, isMobile }) => {
     await page.goto('/')
+    if (isMobile) await dismissDayPicker(page)
     await waitForWeek(page, isMobile)
     await waitForAnimations(page)
 
@@ -100,6 +115,7 @@ test.describe('app branding', () => {
 
   test('Accessibility check: an open job detail has no color-contrast violations', async ({ page, isMobile }) => {
     await page.goto('/')
+    if (isMobile) await dismissDayPicker(page)
     const monday = await waitForWeek(page, isMobile)
 
     if (isMobile) {

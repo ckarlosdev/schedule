@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
 import type { HttpHandler } from 'msw'
 import { setupServer } from 'msw/node'
 import { Route, Routes, UNSAFE_createMemoryHistory, unstable_HistoryRouter as HistoryRouter } from 'react-router'
-import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from 'vitest'
 import { addDays, type IsoDate } from '../lib/dates'
 import { createFixture } from '../mocks/fixture'
 import { createHandlers } from '../mocks/handlers'
@@ -42,6 +42,10 @@ export const DANIEL_ID = 208
 export const RICK_ID = 229
 export const JOB_2402_ID = 102
 export const JOB_2415_ID = 115
+
+/** The mode key of this version, and the one of the previous version (removed on load). */
+export const MODE_KEY = 'sq.mode.v2'
+export const LEGACY_MODE_KEY = 'sq.mode'
 
 export const PHONE_WIDTH = 390
 export const DESKTOP_WIDTH = 1280
@@ -152,7 +156,7 @@ export interface RenderOptions {
   width?: number
   /** `sq.identity` to store: an employee ID, `'skipped'` (default), or `null` to write nothing (a first visit, or keep what an earlier render stored). */
   identity?: number | 'skipped' | null
-  /** `sq.mode`, when set. */
+  /** `sq.mode.v2` (the mode the switch remembers, design.md Decision 6), when set. */
   mode?: 'mine' | 'everyone'
   /** Handlers used before the fixture ones (e.g. a 500 once). */
   handlers?: HttpHandler[]
@@ -163,7 +167,7 @@ export function renderSchedulePage(url = '/', options: RenderOptions = {}) {
   viewportWidth = width
   if (identity === 'skipped') localStorage.setItem('sq.identity', JSON.stringify({ skipped: true }))
   else if (identity !== null) localStorage.setItem('sq.identity', JSON.stringify({ employeeId: identity }))
-  if (mode) localStorage.setItem('sq.mode', mode)
+  if (mode) localStorage.setItem(MODE_KEY, mode)
   if (handlers.length > 0) server.use(...handlers)
 
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -188,12 +192,39 @@ export function renderSchedulePage(url = '/', options: RenderOptions = {}) {
     params: () => new URLSearchParams(history.location.search),
     /** Browser Back. */
     back: () => act(() => history.go(-1)),
+    /** Closes the load-time day picker with its close button (see `dismissDayPicker`). */
+    dismissDayPicker: () => dismissDayPicker(user),
   }
 }
 
 // ---------------------------------------------------------------------------------------------
 // Queries
 // ---------------------------------------------------------------------------------------------
+
+/** The title of the phone day picker (change phone-start-day-picker). */
+export const DAY_PICKER_NAME = 'Choose a day'
+
+/** Waits for the "Choose a day" modal. */
+export function findDayPicker() {
+  return screen.findByRole('dialog', { name: DAY_PICKER_NAME })
+}
+
+/** The "Choose a day" modal, or null when it is not open. */
+export function queryDayPicker() {
+  return screen.queryByRole('dialog', { name: DAY_PICKER_NAME })
+}
+
+/**
+ * On a phone, a load with no `day` and no `entry` in the URL opens the "Choose a day" modal over
+ * the week overview (schedule-browsing "Day picker on phones"), and the modal hides the page from
+ * assistive technology. Tests about the week overview dismiss it first, as a user would, with its
+ * close button ("Dismissing the picker": the URL is unchanged). Fails when no picker opens.
+ */
+export async function dismissDayPicker(user: UserEvent): Promise<void> {
+  const picker = await findDayPicker()
+  await user.click(within(picker).getByRole('button', { name: 'Close' }))
+  await waitFor(() => expect(queryDayPicker()).not.toBeInTheDocument())
+}
 
 /** Waits for the phone week overview. */
 export function findWeekList() {
@@ -224,8 +255,10 @@ export function jobCard(container: HTMLElement, number: string): HTMLElement {
 }
 
 /**
- * The whole job card with that job number inside `container`: the compact card is the button
- * itself; the full card (grid) is the button's container, which also holds the crew list.
+ * The whole job card with that job number inside `container`: the button's container, which also
+ * holds the full card's crew list and, when the job has a comment, the "Show comment" button
+ * (change day-view-all-names-and-comments, design.md Decision 8). Falls back to the button when its
+ * parent is the list item.
  */
 export function jobCardContainer(container: HTMLElement, number: string): HTMLElement {
   const button = jobCard(container, number)
@@ -245,6 +278,11 @@ export function jobCardNumbers(container: HTMLElement): string[] {
       const number = label.slice(1)
       return FIXTURE.jobs.some((job) => job.number === number) ? number : label
     })
+}
+
+/** The `sq.mode.v2` value as stored, or null. */
+export function storedMode(): string | null {
+  return localStorage.getItem(MODE_KEY)
 }
 
 /** The `sq.identity` value as stored (parsed JSON), or null. */

@@ -64,10 +64,52 @@ describe('JobDetail', () => {
       expect(within(item).getByText('—')).toBeInTheDocument()
     })
 
-    it('shows the schedule comment under a "Comment" heading', () => {
+    it('shows the schedule comment under a "Comment" heading, line breaks kept', () => {
       render(<JobDetail entry={ENTRY} />)
       expect(screen.getByRole('heading', { level: 3, name: 'Comment' })).toBeInTheDocument()
-      expect(screen.getByText('Bring the tile saw. Gate code 4512.')).toBeInTheDocument()
+      const comment = screen.getByText('Bring the tile saw. Gate code 4512.')
+      expect(comment.textContent).toBe('Bring the tile saw.\nGate code 4512.')
+      expect(comment).toHaveClass('whitespace-pre-line')
+    })
+
+    // Change day-view-all-names-and-comments, design.md Decision 9.
+    it('shows the comment right after the address and before the crew', () => {
+      render(<JobDetail entry={ENTRY} />)
+      const address = screen.getByRole('link', { name: '1200 Oak St, Springfield, IL' })
+      const commentHeading = screen.getByRole('heading', { level: 3, name: 'Comment' })
+      const comment = screen.getByText('Bring the tile saw. Gate code 4512.')
+      const crewHeading = screen.getByRole('heading', { level: 3, name: 'Crew (3)' })
+      const crewList = screen.getByRole('list', { name: 'Crew' })
+
+      const follows = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+      expect(follows(screen.getByText('Monday, November 30, 2026'), address)).toBe(true)
+      expect(follows(screen.getByText('Start 8:30 AM'), address)).toBe(true)
+      expect(follows(address, commentHeading)).toBe(true)
+      expect(follows(commentHeading, comment)).toBe(true)
+      expect(follows(comment, crewHeading)).toBe(true)
+      expect(follows(crewHeading, crewList)).toBe(true)
+
+      // Right after the address: the headings in the body are Comment, then Crew, nothing between.
+      expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual([
+        'Comment',
+        'Crew (3)',
+      ])
+    })
+
+    it('keeps the comment right after the info list when the job has no address', () => {
+      render(<JobDetail entry={{ ...ENTRY, address: '' }} />)
+      const commentHeading = screen.getByRole('heading', { level: 3, name: 'Comment' })
+      const crewHeading = screen.getByRole('heading', { level: 3, name: 'Crew (3)' })
+      expect(screen.getByText('Start 8:30 AM').compareDocumentPosition(commentHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(commentHeading.compareDocumentPosition(crewHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    // The background color has no ARIA equivalent: the token class is the behavior.
+    it('shows the comment on a light red background (accent-soft) with the red left border', () => {
+      render(<JobDetail entry={ENTRY} />)
+      const comment = screen.getByText('Bring the tile saw. Gate code 4512.')
+      expect(comment).toHaveClass('bg-accent-soft', 'border-accent', 'border-l-[3px]')
+      expect(comment).not.toHaveClass('bg-surface-2')
     })
 
     it('shows an unknown job number as "#9999", never "##9999"', () => {
@@ -87,9 +129,12 @@ describe('JobDetail', () => {
       ['empty', ''],
       ['whitespace-only', '  \n\t '],
     ])('does not show the comment section for an %s comment', (_, comment) => {
-      render(<JobDetail entry={{ ...ENTRY, comment }} />)
+      const { container } = render(<JobDetail entry={{ ...ENTRY, comment }} />)
       expect(screen.queryByRole('heading', { name: 'Comment' })).not.toBeInTheDocument()
       expect(screen.queryByText('Comment')).not.toBeInTheDocument()
+      expect(container.querySelector('.bg-accent-soft')).not.toBeInTheDocument()
+      // The crew follows the info list directly.
+      expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['Crew (3)'])
     })
   })
 

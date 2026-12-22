@@ -15,18 +15,23 @@ import {
   IconDemo,
   InputDemo,
   LinkDemo,
+  PopoverDemo,
   SheetDemo,
   SkeletonDemo,
   SpinnerDemo,
   SurfaceDemo,
+  SwitchDemo,
   TextDemo,
 } from './AtomDemos'
 import { AppShellDemo, DrillDownLayoutDemo, SplitPanelLayoutDemo } from './LayoutDemos'
 import {
   AbsenceItemDemo,
+  CommentIndicatorDemo,
   CrewMemberDemo,
   CrewSummaryDemo,
   DateLabelDemo,
+  DayNavigatorDemo,
+  DayTileDemo,
   EmptyStateDemo,
   ErrorStateDemo,
   FilterChipDemo,
@@ -41,6 +46,7 @@ import {
   AppHeaderDemo,
   DayAgendaDemo,
   DayColumnDemo,
+  DayPickerDemo,
   DayRowDemo,
   EmployeePickerDemo,
   IdentityMenuDemo,
@@ -87,6 +93,18 @@ const atoms: DemoLevel = {
       Component: DialogDemo,
     },
     { id: 'command', title: 'Command', note: 'Prototype .suggest / .sg-*', Component: CommandDemo },
+    {
+      id: 'popover',
+      title: 'Popover',
+      note: 'No prototype rule (Radix Popover, modal). Check at 375px: stays on screen, long text scrolls, outside tap and Escape close it.',
+      Component: PopoverDemo,
+    },
+    {
+      id: 'switch',
+      title: 'Switch',
+      note: 'No prototype rule ("All names" on the phone day view). Check at 375px: both states read clearly, Space and Enter toggle it.',
+      Component: SwitchDemo,
+    },
   ],
 }
 
@@ -120,6 +138,18 @@ const molecules: DemoLevel = {
       Component: WeekNavigatorDemo,
     },
     {
+      id: 'day-navigator',
+      title: 'DayNavigator',
+      note: 'Header row of the phone day view (no prototype rule). Check at 320px and 375px.',
+      Component: DayNavigatorDemo,
+    },
+    {
+      id: 'day-tile',
+      title: 'DayTile',
+      note: 'One date in the day picker (no prototype rule). Check at 320px and 375px: label and date read clearly, today in teal.',
+      Component: DayTileDemo,
+    },
+    {
       id: 'segmented-control',
       title: 'SegmentedControl',
       note: 'Prototype .seg (38px buttons on phones, 34px from 768px)',
@@ -130,7 +160,7 @@ const molecules: DemoLevel = {
     {
       id: 'crew-member',
       title: 'CrewMember',
-      note: 'Prototype .crew-member (detail) / .crew-list li (compact)',
+      note: 'Prototype .crew-member (detail) / .crew-list li (compact); row has no prototype rule (expanded JobCard). Check row at 375px: long name and title share one line.',
       Component: CrewMemberDemo,
     },
     {
@@ -146,6 +176,12 @@ const molecules: DemoLevel = {
       Component: AbsenceItemDemo,
     },
     { id: 'map-link', title: 'MapLink', note: 'Prototype .info-row.lg.map-link', Component: MapLinkDemo },
+    {
+      id: 'comment-indicator',
+      title: 'CommentIndicator',
+      note: 'No prototype rule. Pulses; with "prefers-reduced-motion: reduce" emulated it stays red and still.',
+      Component: CommentIndicatorDemo,
+    },
   ],
 }
 
@@ -214,6 +250,13 @@ const organisms: DemoLevel = {
       Component: EmployeePickerDemo,
     },
     {
+      id: 'day-picker',
+      title: 'DayPicker',
+      note:
+        'No prototype rule. Check at 320px and 375px with touch emulation: three tiles, only the center one sharp (the effect follows a swipe), arrows move one date and disable at Nov 23 / Jan 18, a tap on a side tile selects it, Today recenters, Tab centers each tile. Emulate reduced motion: changes are instant.',
+      Component: DayPickerDemo,
+    },
+    {
       id: 'identity-menu',
       title: 'IdentityMenu',
       note: 'Prototype .identity, plus a disclosure panel with Change / Clear',
@@ -222,7 +265,8 @@ const organisms: DemoLevel = {
     {
       id: 'app-header',
       title: 'AppHeader',
-      note: 'Prototype .app-header layout with the HM Brandt logo. Check at 360px, 768px and 1280px.',
+      note:
+        'Prototype .app-header layout with the HM Brandt logo. Check at 360px, 768px and 1280px; with "Day open" (phones only in the app), at 320px and 375px.',
       Component: AppHeaderDemo,
     },
   ],

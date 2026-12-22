@@ -11,6 +11,7 @@ import {
   JOB_2402_ID,
   JOB_2415_ID,
   MARIA_ID,
+  MODE_KEY,
   MONDAY,
   SUNDAY,
   TODAY,
@@ -19,6 +20,7 @@ import {
   absencesOn,
   dayColumn,
   dayRow,
+  dismissDayPicker,
   employeeNameOf,
   findWeekList,
   jobCardNumbers,
@@ -99,6 +101,7 @@ function expectRowsShowOnlyJob(list: HTMLElement, dates: IsoDate[], jobsId: numb
 describe('Unified search suggestions', () => {
   it('Searching by job number: "240" suggests jobs whose number contains "240" under "Jobs"', async () => {
     const { user } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     await findWeekList()
     await user.type(searchInput(), '240')
 
@@ -111,6 +114,7 @@ describe('Unified search suggestions', () => {
 
   it('Searching by name: "smith" suggests the "Smith Residence" job and the employee Daniel Smith', async () => {
     const { user } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     await findWeekList()
     await user.type(searchInput(), 'smith')
     expect(within(group('Jobs')).getByRole('option', { name: /Smith Residence/ })).toBeInTheDocument()
@@ -119,6 +123,7 @@ describe('Unified search suggestions', () => {
 
   it('No matches: text that matches nothing shows "No matches"', async () => {
     const { user } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     await findWeekList()
     await user.type(searchInput(), 'zzqx')
     expect(within(suggestions()).getByText('No matches')).toBeInTheDocument()
@@ -128,6 +133,7 @@ describe('Unified search suggestions', () => {
 describe('Filter by job', () => {
   it('Job filter applied: only 2402 entries are shown, absences are hidden, chip "Job 2402" (push)', async () => {
     const { user, params, history } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     await findWeekList()
     await searchAndSelect(user, '2402', /#2402/)
 
@@ -152,6 +158,7 @@ describe('Filter by job', () => {
 
   it('Job filter across weeks: the next week shows only that job, "No jobs", or the unpublished notice', async () => {
     const { user, params } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     await findWeekList()
     await searchAndSelect(user, '2402', /#2402/)
     await user.click(screen.getByRole('button', { name: 'Next week' }))
@@ -212,7 +219,8 @@ describe('Search filter takes precedence over My week', () => {
     const monday2415 = scheduleOf(JOB_2415_ID, MONDAY)
     expect(monday2415.employeesIds).not.toContain(MARIA_ID)
 
-    const { user, params } = renderSchedulePage('/', { identity: MARIA_ID })
+    const { user, params } = renderSchedulePage('/', { identity: MARIA_ID, mode: 'mine' })
+    await dismissDayPicker(user)
     let list = await findWeekList()
     expect(dayRow(list, dayName(MONDAY))).toHaveAccessibleName(`${dayName(MONDAY)}: 1 job`)
     expect(within(dayRow(list, dayName(MONDAY))).getByText('2402')).toBeInTheDocument()
@@ -237,18 +245,20 @@ describe('Search filter takes precedence over My week', () => {
 
   it('clearing a filter set in Everyone mode returns to Everyone', async () => {
     const { user } = renderSchedulePage('/', { identity: MARIA_ID, mode: 'everyone' })
+    await dismissDayPicker(user)
     await findWeekList()
     await searchAndSelect(user, '2402', /#2402/)
     await user.click(screen.getByRole('button', { name: 'Clear filter' }))
     const list = await findWeekList()
     expect(rowJobCount(dayRow(list, dayName(MONDAY)))).toBe(jobNumbersOn(MONDAY).length)
-    expect(localStorage.getItem('sq.mode')).toBe('everyone')
+    expect(localStorage.getItem(MODE_KEY)).toBe('everyone')
   })
 })
 
 describe('Visible and clearable active filter', () => {
   it('Clearing the filter: the chip "Job 2402" clears in one action (replace) to the unfiltered schedule', async () => {
     const { user, params, history } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     await findWeekList()
     await searchAndSelect(user, '2402', /#2402/)
     expect(history.index).toBe(1)
@@ -265,6 +275,7 @@ describe('Visible and clearable active filter', () => {
 
   it('browser Back after selecting a filter removes it (the filter was pushed)', async () => {
     const { user, back, params } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     await findWeekList()
     await searchAndSelect(user, '2402', /#2402/)
     back()
@@ -275,6 +286,7 @@ describe('Visible and clearable active filter', () => {
 
   it('selecting an employee replaces a job filter (one filter at a time)', async () => {
     const { user, params } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     await findWeekList()
     await searchAndSelect(user, '2402', /#2402/)
     await searchAndSelect(user, 'Daniel', new RegExp(`^${DANIEL}`))
@@ -285,7 +297,8 @@ describe('Visible and clearable active filter', () => {
   })
 
   it('Filter restored from URL: an employee filter opens applied, with its chip', async () => {
-    renderSchedulePage(`/?employee=${DANIEL_ID}`)
+    const { user } = renderSchedulePage(`/?employee=${DANIEL_ID}`)
+    await dismissDayPicker(user)
     const list = await findWeekList()
     await waitFor(() => expect(chip()).toHaveTextContent(DANIEL))
     for (const date of WEEK_DATES) {
@@ -294,7 +307,8 @@ describe('Visible and clearable active filter', () => {
   })
 
   it('Filter restored from URL: a job filter opens applied, with its chip', async () => {
-    renderSchedulePage(`/?job=${JOB_2402_ID}`)
+    const { user } = renderSchedulePage(`/?job=${JOB_2402_ID}`)
+    await dismissDayPicker(user)
     const list = await findWeekList()
     await waitFor(() => expect(chip()).toHaveTextContent('Job 2402'))
     expectRowsShowOnlyJob(list, WEEK_DATES, JOB_2402_ID)
@@ -304,7 +318,8 @@ describe('Visible and clearable active filter', () => {
     ['a job missing from the catalog', '/?job=157', 'Job #157'],
     ['an employee missing from the catalog', '/?employee=33', 'Employee #33'],
   ])('labels %s with its ID ("%s")', async (_, url, label) => {
-    renderSchedulePage(url)
+    const { user } = renderSchedulePage(url)
+    await dismissDayPicker(user)
     const list = await findWeekList()
     expect(chip()).toHaveTextContent(label)
     expect(within(list).getAllByText('No jobs')).toHaveLength(7)

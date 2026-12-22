@@ -19,15 +19,17 @@ import { identityStore, modeStore } from './preferences'
 import { useIdentity } from './useIdentity'
 
 /**
- * `useIdentity` over `localStorage` key `sq.identity` (design.md Decision 9; my-schedule spec
- * "Identify the user on first visit" and "Remember the chosen employee"). The employee catalog
- * comes from MSW, like the `useWeekData` tests, with the app's real query client.
+ * `useIdentity` over `localStorage` key `sq.identity` (base design.md Decision 9, amended by change
+ * quieter-start-and-day-nav Decisions 2 and 6; my-schedule spec "Identify the user from the identity
+ * menu" and "Remember the chosen employee"). `chooseEmployee` never writes the mode. The employee
+ * catalog comes from MSW, like the `useWeekData` tests, with the app's real query client.
  *
  * Catalog: 33 Austin Brandt (Active), 34 Maria Lopez (Active), 40 Terminated Worker (Terminated).
  */
 
 const IDENTITY_KEY = 'sq.identity'
-const MODE_KEY = 'sq.mode'
+const MODE_KEY = 'sq.mode.v2'
+const LEGACY_MODE_KEY = 'sq.mode'
 
 const server = setupServer()
 let requests: RecordedRequest[]
@@ -103,8 +105,8 @@ afterEach(() => {
 afterAll(() => server.close())
 
 describe('useIdentity', () => {
-  describe('Identify the user on first visit', () => {
-    it('First visit: with nothing stored the identity is null (show the picker), and there is nothing to validate', () => {
+  describe('Identify the user from the identity menu', () => {
+    it('First visit: with nothing stored the identity is null (reads as "Not set"), and there is nothing to validate', () => {
       holdCatalog()
 
       const { result } = renderIdentity()
@@ -114,7 +116,7 @@ describe('useIdentity', () => {
       expect(result.current.isValidated).toBe(true)
     })
 
-    it('Continuing without choosing: skip() stores {"skipped":true} and the picker is not needed again', async () => {
+    it('Continuing without choosing: skip() stores {"skipped":true}, kept after the catalog loads', async () => {
       serveCatalog()
       const { result } = renderIdentity()
 
@@ -141,14 +143,15 @@ describe('useIdentity', () => {
   })
 
   describe('Remember the chosen employee', () => {
-    it('chooseEmployee(33) stores {"employeeId":33}, sets the mode to "mine" and resolves the catalog record', async () => {
+    it('chooseEmployee(33) stores {"employeeId":33}, writes no mode and resolves the catalog record', async () => {
       serveCatalog()
       const { result } = renderIdentity()
 
       act(() => result.current.chooseEmployee(33))
 
       expect(localStorage.getItem(IDENTITY_KEY)).toBe('{"employeeId":33}')
-      expect(localStorage.getItem(MODE_KEY)).toBe('mine')
+      expect(localStorage.getItem(MODE_KEY)).toBeNull()
+      expect(localStorage.getItem(LEGACY_MODE_KEY)).toBeNull()
       expect(result.current.identity).toEqual({ employeeId: 33 })
 
       await waitFor(() => expect(result.current.employee).not.toBeNull())
@@ -175,20 +178,23 @@ describe('useIdentity', () => {
       expect(localStorage.getItem(IDENTITY_KEY)).toBe('{"employeeId":33}')
     })
 
-    it('Changing the employee: chooseEmployee(34) replaces the stored employee and sets the mode back to "mine"', async () => {
-      serveCatalog()
-      storeIdentity('{"employeeId":33}')
-      localStorage.setItem(MODE_KEY, 'everyone')
-      const { result } = renderIdentity()
-      await waitFor(() => expect(result.current.employee?.employeesId).toBe(33))
+    it.each([['everyone'], ['mine']])(
+      'Changing the employee: chooseEmployee(34) replaces the stored employee and leaves the stored mode (%s) alone',
+      async (mode) => {
+        serveCatalog()
+        storeIdentity('{"employeeId":33}')
+        localStorage.setItem(MODE_KEY, mode)
+        const { result } = renderIdentity()
+        await waitFor(() => expect(result.current.employee?.employeesId).toBe(33))
 
-      act(() => result.current.chooseEmployee(34))
+        act(() => result.current.chooseEmployee(34))
 
-      expect(localStorage.getItem(IDENTITY_KEY)).toBe('{"employeeId":34}')
-      expect(localStorage.getItem(MODE_KEY)).toBe('mine')
-      expect(result.current.identity).toEqual({ employeeId: 34 })
-      expect(result.current.employee).toMatchObject({ employeesId: 34, firstName: 'Maria', lastName: 'Lopez' })
-    })
+        expect(localStorage.getItem(IDENTITY_KEY)).toBe('{"employeeId":34}')
+        expect(localStorage.getItem(MODE_KEY)).toBe(mode)
+        expect(result.current.identity).toEqual({ employeeId: 34 })
+        expect(result.current.employee).toMatchObject({ employeesId: 34, firstName: 'Maria', lastName: 'Lopez' })
+      },
+    )
 
     it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])('chooseEmployee(%s) is ignored', (id) => {
       holdCatalog()
@@ -202,7 +208,7 @@ describe('useIdentity', () => {
       expect(result.current.identity).toEqual({ skipped: true })
     })
 
-    it('clear() removes the stored identity, so the picker is shown again', async () => {
+    it('clear() removes the stored identity', async () => {
       serveCatalog()
       storeIdentity('{"employeeId":33}')
       const { result } = renderIdentity()
@@ -221,7 +227,7 @@ describe('useIdentity', () => {
     it.each([
       ['not "Active" (Terminated)', 40],
       ['missing from the employee catalog', 99],
-    ])('a remembered employee %s is reset once the catalog loads, so the picker is shown again', async (_label, id) => {
+    ])('a remembered employee %s is reset once the catalog loads (no picker; it reads as "Not set")', async (_label, id) => {
       const gate = holdCatalog()
       storeIdentity(JSON.stringify({ employeeId: id }))
 

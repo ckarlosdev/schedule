@@ -14,8 +14,9 @@ export interface ModeState {
 }
 
 /**
- * "My week" / "Everyone" (`sq.mode`, design.md Decision 9). With a chosen employee the stored mode
- * applies, defaulting to "mine"; without one the mode is "everyone" and cannot be switched.
+ * "My week" / "Everyone" (`sq.mode.v2`, design.md Decision 9 as amended). With a chosen employee the
+ * stored mode applies, defaulting to "Everyone"; without one the mode is "everyone" and cannot be
+ * switched. Only the switch (`setMode`) writes the stored mode.
  */
 export function useMode(): ModeState {
   const { identity } = useIdentity()
@@ -31,5 +32,5 @@ export function useMode(): ModeState {
     [canToggle],
   )
 
-  return { mode: canToggle ? (stored ?? 'mine') : 'everyone', setMode, canToggle }
+  return { mode: canToggle ? (stored ?? 'everyone') : 'everyone', setMode, canToggle }
 }

@@ -5,13 +5,16 @@ import {
   formatDayOfMonth,
   formatFullDate,
   formatMonthDayYear,
+  formatMonthShort,
   formatTime,
   formatWeekdayLong,
   formatWeekdayMonthDay,
   formatWeekdayShort,
+  formatWeekdayShortMonthDay,
   formatWeekRange,
   isToday,
   parseIsoDate,
+  relativeDayLabel,
   todayIso,
   toIsoDate,
   weekDays,
@@ -237,6 +240,90 @@ describe('Day labels (rows, columns, agenda and job detail)', () => {
     expect(formatMonthDayYear(date)).toBe(monthDayYear)
     expect(formatWeekdayMonthDay(date)).toBe(weekdayMonthDay)
     expect(formatFullDate(date)).toBe(full)
+  })
+})
+
+// Phone day view (change quieter-start-and-day-nav): the header's day navigator label.
+describe('Day navigator label: formatWeekdayShortMonthDay', () => {
+  it.each([
+    ['2026-12-21', 'Mon, Dec 21'],
+    ['2026-11-29', 'Sun, Nov 29'],
+    ['2026-12-05', 'Sat, Dec 5'],
+    ['2026-12-06', 'Sun, Dec 6'],
+    ['2027-01-01', 'Fri, Jan 1'],
+    ['2028-02-29', 'Tue, Feb 29'],
+    ['2026-03-08', 'Sun, Mar 8'],
+    ['2026-11-01', 'Sun, Nov 1'],
+  ])('%s -> %j', (date, label) => {
+    expect(formatWeekdayShortMonthDay(date)).toBe(label)
+  })
+})
+
+// Day picker tiles (change phone-start-day-picker, design.md Decision 3).
+describe('Day picker dates: formatMonthShort', () => {
+  it.each([
+    ['2026-12-21', 'Dec'],
+    ['2026-12-01', 'Dec'],
+    ['2026-12-31', 'Dec'],
+    ['2026-11-23', 'Nov'],
+    ['2026-11-30', 'Nov'],
+    ['2027-01-01', 'Jan'],
+    ['2027-01-18', 'Jan'],
+    ['2028-02-29', 'Feb'],
+    ['2026-03-08', 'Mar'],
+    ['2026-11-01', 'Nov'],
+  ])('%s -> %j', (date, month) => {
+    expect(formatMonthShort(date)).toBe(month)
+  })
+})
+
+describe('Day picker dates: relativeDayLabel', () => {
+  it('Three days in the center: on Monday, December 21, 2026 the tiles read Yesterday / Today / Tomorrow', () => {
+    expect(relativeDayLabel('2026-12-20', '2026-12-21')).toBe('Yesterday')
+    expect(relativeDayLabel('2026-12-21', '2026-12-21')).toBe('Today')
+    expect(relativeDayLabel('2026-12-22', '2026-12-21')).toBe('Tomorrow')
+  })
+
+  it('Swiping to later / earlier dates: Dec 23 is "Wednesday" and Dec 19 is "Saturday"', () => {
+    expect(relativeDayLabel('2026-12-23', '2026-12-21')).toBe('Wednesday')
+    expect(relativeDayLabel('2026-12-19', '2026-12-21')).toBe('Saturday')
+  })
+
+  it.each([
+    // [case, date, today, label]
+    ['-2 days', '2026-12-19', '2026-12-21', 'Saturday'],
+    ['+2 days', '2026-12-23', '2026-12-21', 'Wednesday'],
+    ['+3 days', '2026-12-24', '2026-12-21', 'Thursday'],
+    ['the same weekday a week later', '2026-12-28', '2026-12-21', 'Monday'],
+    ['the same weekday a week earlier', '2026-12-14', '2026-12-21', 'Monday'],
+    ['the range start (-28)', '2026-11-23', '2026-12-21', 'Monday'],
+    ['the range end (+28)', '2027-01-18', '2026-12-21', 'Monday'],
+    ['the same day of the month, next month', '2027-01-21', '2026-12-21', 'Thursday'],
+    ['the same date, next year', '2027-12-21', '2026-12-21', 'Tuesday'],
+    ['the same date, last year', '2025-12-21', '2026-12-21', 'Sunday'],
+  ])('other days: %s (%s, today %s) -> %j', (_case, date, today, label) => {
+    expect(relativeDayLabel(date, today)).toBe(label)
+  })
+
+  it.each([
+    // [case, today, yesterday, tomorrow]
+    ['a month start (Dec 1)', '2026-12-01', '2026-11-30', '2026-12-02'],
+    ['a month end (Nov 30)', '2026-11-30', '2026-11-29', '2026-12-01'],
+    ['a year start (Jan 1, 2027)', '2027-01-01', '2026-12-31', '2027-01-02'],
+    ['a year end (Dec 31, 2026)', '2026-12-31', '2026-12-30', '2027-01-01'],
+    ['a leap day (Feb 29, 2028)', '2028-02-29', '2028-02-28', '2028-03-01'],
+    ['Feb 28 in a non-leap year', '2026-02-28', '2026-02-27', '2026-03-01'],
+    ['the US DST start (Mar 8, 2026)', '2026-03-08', '2026-03-07', '2026-03-09'],
+    ['the US DST end (Nov 1, 2026)', '2026-11-01', '2026-10-31', '2026-11-02'],
+  ])('month and year boundaries: on %s, -1 / 0 / +1 read Yesterday / Today / Tomorrow', (_case, today, yesterday, tomorrow) => {
+    expect(relativeDayLabel(yesterday, today)).toBe('Yesterday')
+    expect(relativeDayLabel(today, today)).toBe('Today')
+    expect(relativeDayLabel(tomorrow, today)).toBe('Tomorrow')
+  })
+
+  it('across the year boundary, +/-2 days fall back to the weekday', () => {
+    expect(relativeDayLabel('2027-01-02', '2026-12-31')).toBe('Saturday')
+    expect(relativeDayLabel('2026-12-30', '2027-01-01')).toBe('Wednesday')
   })
 })
 

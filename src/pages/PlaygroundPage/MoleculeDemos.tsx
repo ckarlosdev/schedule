@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { AbsenceItem } from '../../components/molecules/AbsenceItem'
+import { CommentIndicator } from '../../components/molecules/CommentIndicator'
 import { CrewMember } from '../../components/molecules/CrewMember'
 import { CrewSummary } from '../../components/molecules/CrewSummary'
 import { DateLabel } from '../../components/molecules/DateLabel'
+import { DayNavigator } from '../../components/molecules/DayNavigator'
+import { DayTile } from '../../components/molecules/DayTile'
 import { EmptyState } from '../../components/molecules/EmptyState'
 import { ErrorState } from '../../components/molecules/ErrorState'
 import { FilterChip } from '../../components/molecules/FilterChip'
@@ -11,6 +14,14 @@ import { MapLink } from '../../components/molecules/MapLink'
 import { SearchField } from '../../components/molecules/SearchField'
 import { SegmentedControl } from '../../components/molecules/SegmentedControl'
 import { WeekNavigator } from '../../components/molecules/WeekNavigator'
+import {
+  addDays,
+  formatDayOfMonth,
+  formatMonthShort,
+  formatWeekdayMonthDay,
+  formatWeekdayShortMonthDay,
+  relativeDayLabel,
+} from '../../lib/dates'
 import { Readout, Variant } from './DemoParts'
 
 const CREW_NAMES = ['Ana R.', 'Ben T.', 'Carla M.', 'Diego S.', 'Eva L.', 'Frank O.', 'Gina P.']
@@ -116,6 +127,99 @@ export function WeekNavigatorDemo() {
   )
 }
 
+/** A fixed start for the DayNavigator demo, so its label is predictable ("Mon, Dec 21"). */
+const DEMO_DAY = '2026-12-21'
+
+export function DayNavigatorDemo() {
+  const [date, setDate] = useState(DEMO_DAY)
+  const [lastAction, setLastAction] = useState('none')
+  const step = (delta: number, action: string) => {
+    setDate((current) => addDays(current, delta))
+    setLastAction(action)
+  }
+  const back = () => setLastAction('week view')
+  const pickDay = (action: string) => () => setLastAction(action)
+  return (
+    <>
+      <Readout>date: {date} | last action: {lastAction}</Readout>
+      <Variant label="short label (formatWeekdayShortMonthDay), interactive; the date button calls onPickDay">
+        <div className="w-full max-w-md">
+          <DayNavigator
+            dayLabel={formatWeekdayShortMonthDay(date)}
+            onBack={back}
+            onPrevious={() => step(-1, 'previous day')}
+            onNext={() => step(1, 'next day')}
+            onPickDay={pickDay('pick day')}
+          />
+        </div>
+      </Variant>
+      <Variant label="short label in 296px (the header row's width at a 320px viewport)">
+        <div className="w-[296px] shrink-0 outline-1 outline-border outline-dashed">
+          <DayNavigator
+            dayLabel={formatWeekdayShortMonthDay(date)}
+            onBack={back}
+            onPrevious={() => step(-1, 'previous day')}
+            onNext={() => step(1, 'next day')}
+            onPickDay={pickDay('pick day (296px)')}
+          />
+        </div>
+      </Variant>
+      <Variant label="long label in 296px: truncates with an ellipsis, never wraps">
+        <div className="w-[296px] shrink-0 outline-1 outline-border outline-dashed">
+          <DayNavigator
+            dayLabel="Wednesday, September 30, 2026"
+            onBack={back}
+            onPrevious={() => setLastAction('previous day (long label)')}
+            onNext={() => setLastAction('next day (long label)')}
+            onPickDay={pickDay('pick day (long label)')}
+          />
+        </div>
+      </Variant>
+    </>
+  )
+}
+
+/** Yesterday, Today, Tomorrow and a plain weekday around the pinned demo day. */
+const DAY_TILE_DATES = [-1, 0, 1, 2].map((offset) => addDays(DEMO_DAY, offset))
+
+/**
+ * Tile widths in the DayPicker track: one third of the track minus two 12px gaps. The track is the
+ * modal (92vw) minus 18px padding on each side: 258px at a 320px viewport, 309px at 375px.
+ */
+const DAY_TILE_WIDTHS = [
+  { viewport: 320, className: 'w-[78px]' },
+  { viewport: 375, className: 'w-[95px]' },
+]
+
+export function DayTileDemo() {
+  const [lastTapped, setLastTapped] = useState('none')
+  return (
+    <>
+      <Readout>today: {DEMO_DAY} | last tapped: {lastTapped}</Readout>
+      {DAY_TILE_WIDTHS.map(({ viewport, className }) => (
+        <Variant key={viewport} label={`tile width in the picker at a ${viewport}px viewport`}>
+          {DAY_TILE_DATES.map((date) => {
+            const label = relativeDayLabel(date, DEMO_DAY)
+            const accessibleName = `${label}, ${formatWeekdayMonthDay(date)}`
+            return (
+              <div key={date} className={className}>
+                <DayTile
+                  label={label}
+                  month={formatMonthShort(date)}
+                  day={formatDayOfMonth(date)}
+                  accessibleName={accessibleName}
+                  isToday={date === DEMO_DAY}
+                  onSelect={() => setLastTapped(`${date} (${accessibleName}, ${viewport}px)`)}
+                />
+              </div>
+            )
+          })}
+        </Variant>
+      ))}
+    </>
+  )
+}
+
 type Mode = 'mine' | 'everyone'
 
 const MODE_OPTIONS: { value: Mode; label: string }[] = [
@@ -196,6 +300,39 @@ export function CrewMemberDemo() {
           </li>
         </ul>
       </Variant>
+      <Variant label="variant=row (expanded JobCard crew list, 313px: the card's inner width at 375px): supervisor, normal, empty title (—), highlighted (you), very long name and title (both end in …)">
+        {/* The dashed outline marks the 313px content width; it is not part of the component. */}
+        <ul className="m-0 flex w-full max-w-[313px] list-none flex-col gap-1 p-0 outline-1 outline-offset-4 outline-border outline-dashed">
+          <li>
+            <CrewMember variant="row" name="Ana Rodriguez" title="Supervisor" isSupervisor />
+          </li>
+          <li>
+            <CrewMember variant="row" name="Ben Torres" title="Carpenter" isSupervisor={false} />
+          </li>
+          <li>
+            <CrewMember variant="row" name="Diego Silva" title="   " isSupervisor={false} />
+          </li>
+          <li>
+            <CrewMember variant="row" name="Carla Mendez" title="Laborer" isSupervisor={false} highlighted />
+          </li>
+          <li>
+            <CrewMember
+              variant="row"
+              name="Maximiliano Bartholomew Fitzgerald-Montgomery"
+              title="Senior Finish Carpentry and Cabinet Installation Lead"
+              isSupervisor={false}
+            />
+          </li>
+          <li>
+            <CrewMember
+              variant="row"
+              name="Alexandria Konstantinopoulou-Vanderberg"
+              title="Short"
+              isSupervisor
+            />
+          </li>
+        </ul>
+      </Variant>
     </>
   )
 }
@@ -262,6 +399,33 @@ export function MapLinkDemo() {
       <Variant label='address="   " (renders nothing)'>
         <MapLink address="   " />
         <Readout>(nothing above this line)</Readout>
+      </Variant>
+    </>
+  )
+}
+
+const LONG_COMMENT = Array.from(
+  { length: 10 },
+  (_, index) => `Step ${index + 1}: check the punch list with the supervisor before leaving the site.`,
+).join('\n')
+
+export function CommentIndicatorDemo() {
+  return (
+    <>
+      <Variant label='comment="   " (renders nothing)'>
+        <CommentIndicator comment="   " />
+        <Readout>(nothing before this text)</Readout>
+      </Variant>
+      <Variant label="short">
+        <CommentIndicator comment="Demo the kitchen cabinets. Dumpster arrives at 10 AM." />
+      </Variant>
+      <Variant label="multi-line (line breaks kept)">
+        <CommentIndicator comment={'Gate code 4821.\nPark on the street.\nCall Ana when you arrive.'} />
+      </Variant>
+      <Variant label="long (scrolls inside the popover); at the right edge">
+        <div className="flex w-full justify-end">
+          <CommentIndicator comment={LONG_COMMENT} />
+        </div>
       </Variant>
     </>
   )

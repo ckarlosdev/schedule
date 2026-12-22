@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { addDays, formatWeekRange, formatWeekdayMonthDay, todayIso, weekStartOf } from '../src/lib/dates'
 import { createFixture } from '../src/mocks/fixture'
+import { dismissDayPicker } from './dayPicker'
 
 /**
  * Happy paths of groups 10 and 11 (tasks.md 10.6 and 11.4), against the dev server in mock mode (MSW fixture,
@@ -15,7 +16,7 @@ const WEEK_START = weekStartOf(todayIso())
 const MONDAY = formatWeekdayMonthDay(addDays(WEEK_START, 1))
 const TUESDAY = formatWeekdayMonthDay(addDays(WEEK_START, 2))
 
-/** Stores "continue without choosing", so the first-visit picker stays closed. */
+/** Stores "continue without choosing" ("Not set", "Everyone"), as a returning device would. */
 async function skipIdentity(page: Page) {
   await page.addInitScript(() => {
     window.localStorage.setItem('sq.identity', JSON.stringify({ skipped: true }))
@@ -29,16 +30,24 @@ function dayRow(page: Page, dayName: string) {
 }
 
 test.describe('mobile', { tag: '@mobile' }, () => {
-  test('pick an employee -> My week -> open a day -> open a job -> crew -> Back closes it', async ({ page }) => {
+  test('pick an employee from the identity menu -> My week -> open a day -> open a job -> crew -> Back closes it', async ({ page }) => {
     await page.goto('/')
+    // The day picker opens on load (change phone-start-day-picker): dismiss it for the week overview.
+    await dismissDayPicker(page)
 
+    // No identity picker on load (change quieter-start-and-day-nav): it opens from the identity menu.
+    await expect(page.getByRole('list', { name: 'Days of the week' })).toBeVisible()
+    await page.getByRole('button', { name: 'Identity: Not set' }).click()
+    await page.getByRole('button', { name: 'Change' }).click()
     const picker = page.getByRole('dialog', { name: 'Who are you?' })
     await expect(picker).toBeVisible()
     await picker.getByRole('combobox', { name: 'Search your name' }).fill('Maria')
     await picker.getByRole('option', { name: /^Maria Lopez/ }).click()
     await expect(picker).toBeHidden()
 
-    // My week shows Maria's jobs: 2402 on Monday, 2415 on Tuesday.
+    // Choosing keeps "Everyone"; selecting "My week" shows Maria's jobs: 2402 on Monday, 2415 on Tuesday.
+    await expect(page.getByRole('radio', { name: 'Everyone' })).toHaveAttribute('aria-checked', 'true')
+    await page.getByRole('radio', { name: 'My week' }).click()
     await expect(page.getByRole('radio', { name: 'My week' })).toHaveAttribute('aria-checked', 'true')
     const monday = dayRow(page, MONDAY)
     await expect(monday).toHaveAccessibleName(new RegExp(`: 1 job$`))
@@ -87,9 +96,10 @@ test.describe('desktop', { tag: '@desktop' }, () => {
 })
 
 test.describe('search', () => {
-  test('search a job number -> select it -> the filter chip shows -> clear it', async ({ page }) => {
+  test('search a job number -> select it -> the filter chip shows -> clear it', async ({ page, isMobile }) => {
     await skipIdentity(page)
     await page.goto('/')
+    if (isMobile) await dismissDayPicker(page)
 
     await page.getByRole('combobox', { name: 'Search job or employee' }).fill('2402')
     await page.getByRole('listbox', { name: 'Suggestions' }).getByRole('option', { name: /#2402/ }).click()

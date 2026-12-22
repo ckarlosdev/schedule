@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Page, type Request } from '@pla
 import { addDays, formatWeekRange, formatWeekdayMonthDay, todayIso, weekRange, weekStartOf, type DateRange } from '../src/lib/dates'
 import { UNPUBLISHED_DAY_MESSAGE } from '../src/lib/schedule'
 import { FIXTURE_REFS, createFixture } from '../src/mocks/fixture'
+import { dismissDayPicker } from './dayPicker'
 
 /**
  * Happy path of change brand-light-theme-published-days, group 4 (tasks.md 4.3; schedule-publication
@@ -71,11 +72,11 @@ function formatRequest(request: RecordedRequest): string {
   return `${request.method} ${request.url.pathname}${request.url.search}`
 }
 
-/** Chooses Maria Lopez in "Everyone" mode, so the picker stays closed and both modes are available. */
+/** Chooses Maria Lopez in "Everyone" mode (`sq.mode.v2`), so both modes are available. */
 async function chooseMariaInEveryone(page: Page) {
   await page.addInitScript((employeeId) => {
     window.localStorage.setItem('sq.identity', JSON.stringify({ employeeId }))
-    window.localStorage.setItem('sq.mode', 'everyone')
+    window.localStorage.setItem('sq.mode.v2', 'everyone')
   }, FIXTURE_REFS.myScheduleEmployeeId)
 }
 
@@ -161,6 +162,8 @@ test.describe('Browsing the schedule', () => {
     async ({ context, page }) => {
       const requests = recordRequests(context)
       await page.goto('/')
+      // The day picker opens on load (change phone-start-day-picker): dismiss it for the week overview.
+      await dismissDayPicker(page)
 
       const monday = phoneDayRow(page, MONDAY)
       await expect(monday).toContainText('2402')
@@ -168,7 +171,8 @@ test.describe('Browsing the schedule', () => {
       await browseBothModes(page)
       await browseFilters(page)
 
-      // Day view, then the job detail (bottom sheet); Back closes it, then back to the week.
+      // Day view, then the job detail (bottom sheet); Back closes it, then "Week view" in the header
+      // returns to the week (change quieter-start-and-day-nav).
       await monday.click()
       const agenda = page.getByRole('region', { name: /^Monday/ })
       await expect(agenda).toBeVisible()
@@ -178,7 +182,10 @@ test.describe('Browsing the schedule', () => {
       await expect(sheet.getByRole('list', { name: 'Crew' })).toBeVisible()
       await page.goBack()
       await expect(sheet).toBeHidden()
-      await agenda.getByRole('button', { name: 'Back to week' }).click()
+      await page
+        .getByRole('navigation', { name: 'Day navigation' })
+        .getByRole('button', { name: 'Back to week view', exact: true })
+        .click()
       await expect(monday).toBeVisible()
 
       await goToNextWeek(page, true)

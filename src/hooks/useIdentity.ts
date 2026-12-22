@@ -3,11 +3,14 @@ import { useCallback, useEffect, useMemo } from 'react'
 import { employeesQuery } from '../api/queries'
 import type { Employee } from '../api/types'
 import type { Identity } from '../lib/schedule'
-import { identityStore, modeStore } from './preferences'
+import { identityStore } from './preferences'
 import { useStoredValue } from './storedValue'
 
 export interface IdentityState {
-  /** The chosen employee, an explicit skip, or `null` when the picker should be shown. */
+  /**
+   * The chosen employee, a "continued without choosing", or `null` when nothing was ever chosen
+   * (no picker is shown automatically; on screen it reads like a skip).
+   */
   identity: Identity | null
   /** The chosen employee's catalog record, once the catalog has loaded. */
   employee: Employee | null
@@ -16,18 +19,18 @@ export interface IdentityState {
    * True once it has been checked, and always true for `null` or a skip (nothing to check).
    */
   isValidated: boolean
-  /** Remembers the employee and switches the mode to "My week". */
+  /** Remembers the employee. Does not change the mode (only the switch does). */
   chooseEmployee: (employeeId: number) => void
-  /** Remembers that the user continued without choosing ("Everyone", no picker on this device). */
+  /** Remembers that the user continued without choosing ("Not set", "Everyone"). */
   skip: () => void
-  /** Forgets the identity, so the picker is shown again. */
+  /** Forgets the identity. */
   clear: () => void
 }
 
 /**
- * The employee chosen on this device (`sq.identity`, design.md Decision 9). Once the employee
- * catalog has data, a stored employee that is missing from it or not "Active" is cleared, which
- * reopens the picker. The catalog query is shared with `useWeekData`.
+ * The employee chosen on this device (`sq.identity`, design.md Decision 9 as amended). Once the
+ * employee catalog has data, a stored employee that is missing from it or not "Active" is cleared,
+ * without reopening the picker. The catalog query is shared with `useWeekData`.
  */
 export function useIdentity(): IdentityState {
   const stored = useStoredValue(identityStore)
@@ -56,7 +59,6 @@ export function useIdentity(): IdentityState {
       return
     }
     identityStore.set({ employeeId })
-    modeStore.set('mine')
   }, [])
   const skip = useCallback(() => identityStore.set({ skipped: true }), [])
   const clear = useCallback(() => identityStore.set(null), [])

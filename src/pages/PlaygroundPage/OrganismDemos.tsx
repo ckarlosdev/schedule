@@ -5,6 +5,7 @@ import { AbsenceList } from '../../components/organisms/AbsenceList'
 import { AppHeader } from '../../components/organisms/AppHeader'
 import { DayAgenda } from '../../components/organisms/DayAgenda'
 import { DayColumn } from '../../components/organisms/DayColumn'
+import { DayPicker } from '../../components/organisms/DayPicker'
 import { DayRow } from '../../components/organisms/DayRow'
 import { EmployeePicker } from '../../components/organisms/EmployeePicker'
 import { IdentityMenu } from '../../components/organisms/IdentityMenu'
@@ -19,12 +20,13 @@ import {
   addWeeks,
   formatWeekRange,
   formatWeekdayShort,
+  formatWeekdayShortMonthDay,
   todayIso,
   weekStartOf,
   type IsoDate,
 } from '../../lib/dates'
 import { filterByEmployee } from '../../lib/filters'
-import { UNPUBLISHED_DAY_MESSAGE, type Day, type JobEntry, type Mode } from '../../lib/schedule'
+import { UNPUBLISHED_DAY_MESSAGE, type CrewView, type Day, type JobEntry, type Mode } from '../../lib/schedule'
 import { FIXTURE_REFS, UNKNOWN_EMPLOYEE_ID, fixture } from '../../mocks/fixture'
 import { Readout, Variant } from './DemoParts'
 
@@ -131,21 +133,47 @@ function MyWeekToggle({ checked, onChange }: { checked: boolean; onChange: (chec
 // Demos
 // ---------------------------------------------------------------------------------------------
 
+/** Array filter for demo lists: drops missing fixture cases and repeats (one case can cover two). */
+function isNewEntry(entry: JobEntry | undefined, index: number, all: (JobEntry | undefined)[]): entry is JobEntry {
+  return entry !== undefined && all.findIndex((other) => other?.id === entry.id) === index
+}
+
 export function JobCardDemo() {
   const [selected, setSelected] = useState<number | null>(null)
-  const compact = [SPECIAL.mariaJob, MARIA_IN_BIG_CREW, SPECIAL.bigCrew, SPECIAL.noCrew, SPECIAL.unknownJob].filter(
-    (entry): entry is JobEntry => entry !== undefined,
-  )
-  const full = [SPECIAL.mariaJob, SPECIAL.bigCrew, SPECIAL.noCrew, SPECIAL.unknownJob, SPECIAL.unknownEmployee].filter(
-    (entry): entry is JobEntry => entry !== undefined,
-  )
+  const compact = [
+    SPECIAL.mariaJob,
+    SPECIAL.longComment,
+    SPECIAL.emptyComment,
+    MARIA_IN_BIG_CREW,
+    SPECIAL.bigCrew,
+    SPECIAL.noCrew,
+    SPECIAL.unknownJob,
+  ].filter(isNewEntry)
+  const expanded = [
+    SPECIAL.mariaJob,
+    SPECIAL.longComment,
+    SPECIAL.emptyAddress,
+    SPECIAL.noCrew,
+    SPECIAL.bigCrew,
+    SPECIAL.unknownJob,
+  ].filter(isNewEntry)
+  const full = [
+    SPECIAL.mariaJob,
+    SPECIAL.longComment,
+    SPECIAL.emptyComment,
+    SPECIAL.bigCrew,
+    SPECIAL.noCrew,
+    SPECIAL.unknownJob,
+    SPECIAL.unknownEmployee,
+  ].filter(isNewEntry)
   return (
     <>
       <Readout>
         last onSelect: {selected ?? 'none'} (the selected card gets the accent border). Highlighted employee: Maria
-        Lopez.
+        Lopez. Cards with a comment show the red comment icon top right: it opens the comment, not the card. On
+        expanded cards the address opens Google Maps in a new tab without selecting the card.
       </Readout>
-      <Variant label="variant=compact (phone day view, 360px): Maria's job, big crew with Maria last (she moves first), big crew (+N), no crew, unknown job">
+      <Variant label="variant=compact (phone day view, 360px): Maria's job (comment), long multi-line comment, no comment, big crew with Maria last (she moves first), big crew (+N), no crew, unknown job">
         <div className="flex w-full max-w-[360px] flex-col gap-2.5">
           {compact.map((entry) => (
             <JobCard
@@ -159,7 +187,21 @@ export function JobCardDemo() {
           ))}
         </div>
       </Variant>
-      <Variant label="variant=full (grid column, 180px): Maria highlighted, big crew, no crew, unknown job, unknown employee">
+      <Variant label="variant=expanded (phone day view with All names on, 360px): Maria's job (comment, highlighted in place), long multi-line comment, no address (no address row), no crew, big crew, unknown job">
+        <div className="flex w-full max-w-[360px] flex-col gap-2.5">
+          {expanded.map((entry) => (
+            <JobCard
+              key={entry.id}
+              entry={entry}
+              variant="expanded"
+              selected={entry.id === selected}
+              highlightEmployeeId={MARIA}
+              onSelect={setSelected}
+            />
+          ))}
+        </div>
+      </Variant>
+      <Variant label="variant=full (grid column, 180px): Maria highlighted (comment), long multi-line comment, no comment, big crew, no crew, unknown job, unknown employee">
         <div className="flex flex-wrap items-start gap-2">
           {full.map((entry) => (
             <div key={entry.id} className="w-[180px]">
@@ -172,6 +214,23 @@ export function JobCardDemo() {
               />
             </div>
           ))}
+        </div>
+      </Variant>
+      <Variant label="variant=full in a narrow column (130px, like the grid around 1024px) with a comment">
+        <div className="flex flex-wrap items-start gap-2">
+          {[SPECIAL.mariaJob, SPECIAL.longComment]
+            .filter(isNewEntry)
+            .map((entry) => (
+              <div key={entry.id} className="w-[130px]">
+                <JobCard
+                  entry={entry}
+                  variant="full"
+                  selected={entry.id === selected}
+                  highlightEmployeeId={MARIA}
+                  onSelect={setSelected}
+                />
+              </div>
+            ))}
         </div>
       </Variant>
     </>
@@ -369,6 +428,7 @@ export function DayAgendaDemo() {
   const [myWeek, setMyWeek] = useState(false)
   const [selected, setSelected] = useState<number | null>(null)
   const [lastAction, setLastAction] = useState('none')
+  const [crewView, setCrewView] = useState<CrewView>('all')
   const day = useMemo(() => {
     const week = weekOf(weekStartOf(date))
     const shown = myWeek ? filterByEmployee(week, MARIA) : week
@@ -393,7 +453,7 @@ export function DayAgendaDemo() {
         <Button onClick={() => setDate(UNPUBLISHED_DATE)}>Unpublished day (next Thursday)</Button>
       </div>
       <Readout>
-        date: {date} | selected entry: {selected ?? 'none'} | last action: {lastAction}
+        date: {date} | crew view: {crewView} | selected entry: {selected ?? 'none'} | last action: {lastAction}
       </Readout>
       <PhoneFrame>
         {day ? (
@@ -407,7 +467,11 @@ export function DayAgendaDemo() {
               setSelected(entryId)
               setLastAction(`select entry ${entryId}`)
             }}
-            onBack={() => setLastAction('back')}
+            crewView={crewView}
+            onCrewViewChange={(view) => {
+              setCrewView(view)
+              setLastAction(`crew view ${view}`)
+            }}
             onPrevious={() => step(-1, 'previous')}
             onNext={() => step(1, 'next')}
           />
@@ -623,6 +687,55 @@ export function EmployeePickerDemo() {
   )
 }
 
+/** Pinned so the demo matches the spec scenarios (Monday, December 21, 2026; range Nov 23 - Jan 18). */
+const PICKER_TODAY = '2026-12-21'
+
+const PICKER_OPENERS: { label: string; initialDate: IsoDate }[] = [
+  { label: 'Open on today', initialDate: PICKER_TODAY },
+  { label: 'Open on Wed, Dec 23', initialDate: '2026-12-23' },
+  { label: 'Open on Feb 10, 2027 (out of range: falls back to today)', initialDate: '2027-02-10' },
+]
+
+export function DayPickerDemo() {
+  const [open, setOpen] = useState(false)
+  const [initialDate, setInitialDate] = useState<IsoDate>(PICKER_TODAY)
+  const [outcome, setOutcome] = useState('none')
+
+  return (
+    <>
+      <Variant label={`today pinned to ${PICKER_TODAY}; Escape, the overlay or the close button call onOpenChange(false)`}>
+        {PICKER_OPENERS.map((opener) => (
+          <Button
+            key={opener.initialDate}
+            onClick={() => {
+              setInitialDate(opener.initialDate)
+              setOpen(true)
+            }}
+          >
+            {opener.label}
+          </Button>
+        ))}
+      </Variant>
+      <Readout>
+        initialDate: {initialDate} | last outcome: {outcome}
+      </Readout>
+      <DayPicker
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next)
+          if (!next) setOutcome('dismissed (onOpenChange false)')
+        }}
+        today={PICKER_TODAY}
+        initialDate={initialDate}
+        onSelect={(date) => {
+          setOutcome(`selected ${date}`)
+          setOpen(false)
+        }}
+      />
+    </>
+  )
+}
+
 export function IdentityMenuDemo() {
   const [lastAction, setLastAction] = useState('none')
   return (
@@ -653,11 +766,53 @@ export function AppHeaderDemo() {
   const [employeeChosen, setEmployeeChosen] = useState(true)
   const [mode, setMode] = useState<Mode>('mine')
   const [filterLabel, setFilterLabel] = useState<string | null>(null)
+  // The open day when "Day open" is checked (the page passes dayNav only on phones with a day open).
+  const [openDay, setOpenDay] = useState<IsoDate | null>(null)
   const [lastAction, setLastAction] = useState('none')
+  // The header date opens the day picker, as on the page (change phone-start-day-picker).
+  const [pickerOpen, setPickerOpen] = useState(false)
+
+  /** Like the page: the displayed week follows the open day. */
+  const showDay = (next: IsoDate, action: string) => {
+    setOpenDay(next)
+    setWeekStart(weekStartOf(next))
+    setLastAction(action)
+  }
+
+  const stepDay = (delta: number, action: string) => {
+    if (openDay === null) return
+    showDay(addDays(openDay, delta), action)
+  }
+
+  const dayNav =
+    openDay === null
+      ? null
+      : {
+          label: formatWeekdayShortMonthDay(openDay),
+          onBack: () => {
+            setOpenDay(null)
+            setLastAction('week view')
+          },
+          onPrevious: () => stepDay(-1, 'previous day'),
+          onNext: () => stepDay(1, 'next day'),
+          onPickDay: () => {
+            setPickerOpen(true)
+            setLastAction('pick day (picker open)')
+          },
+        }
 
   return (
     <>
       <div className="flex flex-wrap gap-x-4">
+        <DemoToggle
+          label="Day open (dayNav)"
+          checked={openDay !== null}
+          onChange={(checked) => {
+            const next = checked ? TODAY : null
+            setOpenDay(next)
+            if (next !== null) setWeekStart(weekStartOf(next))
+          }}
+        />
         <DemoToggle label={`Employee chosen (${MARIA_NAME})`} checked={employeeChosen} onChange={setEmployeeChosen} />
         <DemoToggle
           label='Filter active ("Job 2402")'
@@ -666,7 +821,7 @@ export function AppHeaderDemo() {
         />
       </div>
       <Readout>
-        week: {weekStart} | mode: {mode} | filter: {filterLabel ?? 'none'} | last action: {lastAction}
+        week: {weekStart} | day: {openDay ?? 'none'} | mode: {mode} | filter: {filterLabel ?? 'none'} | last action: {lastAction}
       </Readout>
       <Readout>
         Check the arrangement at 360px and 1280px (DevTools device toolbar): the layout follows the viewport, not
@@ -689,6 +844,7 @@ export function AppHeaderDemo() {
               setWeekStart(THIS_WEEK)
               setLastAction('today')
             }}
+            dayNav={dayNav}
             jobs={fixture.jobs}
             employees={fixture.employees}
             onSearchSelect={(selection) => {
@@ -714,6 +870,19 @@ export function AppHeaderDemo() {
           />
         </div>
       </div>
+      <DayPicker
+        open={pickerOpen}
+        onOpenChange={(next) => {
+          setPickerOpen(next)
+          if (!next) setLastAction('day picker dismissed')
+        }}
+        today={TODAY}
+        initialDate={openDay}
+        onSelect={(date) => {
+          setPickerOpen(false)
+          showDay(date, `picked ${date}`)
+        }}
+      />
     </>
   )
 }

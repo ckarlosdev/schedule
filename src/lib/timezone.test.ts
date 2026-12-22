@@ -7,12 +7,15 @@ import {
   formatDayOfMonth,
   formatFullDate,
   formatMonthDayYear,
+  formatMonthShort,
   formatWeekdayLong,
   formatWeekdayMonthDay,
   formatWeekdayShort,
+  formatWeekdayShortMonthDay,
   formatWeekRange,
   isToday,
   parseIsoDate,
+  relativeDayLabel,
   todayIso,
   weekDays,
   weekRange,
@@ -115,6 +118,13 @@ process.stdout.write(
       monthDayYear: dates.formatMonthDayYear('2026-11-30'),
       weekdayMonthDay: dates.formatWeekdayMonthDay('2026-11-30'),
       fullDate: dates.formatFullDate('2026-11-30'),
+      weekdayShortMonthDay: dates.formatWeekdayShortMonthDay('2026-11-30'),
+    },
+    dayPicker: {
+      monthShort: [dates.formatMonthShort('2026-12-01'), dates.formatMonthShort('2027-01-01')],
+      relative: ['2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03'].map((date) =>
+        dates.relativeDayLabel(date, '2026-12-01'),
+      ),
     },
     days: days.map((day) => ({
       date: day.date,
@@ -134,6 +144,7 @@ const MONDAY_NOV_30_LABELS = {
   monthDayYear: 'November 30, 2026',
   weekdayMonthDay: 'Monday, November 30',
   fullDate: 'Monday, November 30, 2026',
+  weekdayShortMonthDay: 'Mon, Nov 30',
 }
 
 interface ChildResult {
@@ -147,6 +158,7 @@ interface ChildResult {
   header: string
   lateEveningToday: string
   dayLabels: typeof MONDAY_NOV_30_LABELS
+  dayPicker: { monthShort: string[]; relative: string[] }
   days: { date: string; isPublished: boolean; jobIds: number[]; absenceIds: number[] }[]
 }
 
@@ -231,6 +243,20 @@ describe('Preserve calendar dates, in a child process started with TZ=America/Ch
       expect(result.timeZone).toBe('America/Chicago')
       expect(result.offsetMinutes).toBe(360)
       expect(result.dayLabels).toEqual(MONDAY_NOV_30_LABELS)
+    },
+    90_000,
+  )
+
+  it(
+    'Day picker dates: month starts keep their month and relative labels around Dec 1, 2026',
+    async () => {
+      const result = await runInChildProcess('America/Chicago')
+
+      expect(result.timeZone).toBe('America/Chicago')
+      expect(result.offsetMinutes).toBe(360)
+      // A shifted parse would read "Nov" / "Dec" for these month starts.
+      expect(result.dayPicker.monthShort).toEqual(['Dec', 'Jan'])
+      expect(result.dayPicker.relative).toEqual(['Yesterday', 'Today', 'Tomorrow', 'Thursday'])
     },
     90_000,
   )
@@ -327,7 +353,29 @@ describe('Preserve calendar dates, in-process under negative UTC offsets', () =>
         monthDayYear: formatMonthDayYear('2026-11-30'),
         weekdayMonthDay: formatWeekdayMonthDay('2026-11-30'),
         fullDate: formatFullDate('2026-11-30'),
+        weekdayShortMonthDay: formatWeekdayShortMonthDay('2026-11-30'),
       }).toEqual(MONDAY_NOV_30_LABELS)
+    },
+  )
+
+  it.each(['America/Chicago', 'Pacific/Honolulu'])(
+    'Day picker dates: month and relative labels do not shift a day (%s)',
+    (timeZone) => {
+      process.env.TZ = timeZone
+      expect(Intl.DateTimeFormat().resolvedOptions().timeZone).toBe(timeZone)
+      // Proof of the trap: a naive parse of Dec 1 lands on Nov 30 here.
+      expect(new Date('2026-12-01').getMonth()).toBe(10)
+
+      expect(formatMonthShort('2026-12-01')).toBe('Dec')
+      expect(formatMonthShort('2027-01-01')).toBe('Jan')
+      expect(formatMonthShort('2026-11-23')).toBe('Nov')
+      expect(relativeDayLabel('2026-11-30', '2026-12-01')).toBe('Yesterday')
+      expect(relativeDayLabel('2026-12-01', '2026-12-01')).toBe('Today')
+      expect(relativeDayLabel('2026-12-02', '2026-12-01')).toBe('Tomorrow')
+      expect(relativeDayLabel('2026-12-03', '2026-12-01')).toBe('Thursday')
+      expect(relativeDayLabel('2026-12-31', '2027-01-01')).toBe('Yesterday')
+      expect(relativeDayLabel('2027-01-01', '2026-12-31')).toBe('Tomorrow')
+      expect(relativeDayLabel('2026-12-23', '2026-12-21')).toBe('Wednesday')
     },
   )
 

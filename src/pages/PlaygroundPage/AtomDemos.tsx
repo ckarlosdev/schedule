@@ -17,10 +17,12 @@ import { Icon, type IconName } from '../../components/atoms/Icon'
 import { IconButton } from '../../components/atoms/IconButton'
 import { Input } from '../../components/atoms/Input'
 import { Link } from '../../components/atoms/Link'
+import { Popover } from '../../components/atoms/Popover'
 import { Sheet } from '../../components/atoms/Sheet'
 import { Skeleton } from '../../components/atoms/Skeleton'
 import { Spinner } from '../../components/atoms/Spinner'
 import { Surface } from '../../components/atoms/Surface'
+import { Switch } from '../../components/atoms/Switch'
 import { Text } from '../../components/atoms/Text'
 import { PlaceholderText, Readout, Variant } from './DemoParts'
 
@@ -31,11 +33,13 @@ const ICON_NAMES: IconName[] = [
   'calendar',
   'chevron-left',
   'chevron-right',
+  'chevron-down',
   'close',
   'user',
   'inbox',
   'search',
   'alert',
+  'comment',
 ]
 
 export function ButtonDemo() {
@@ -402,6 +406,88 @@ export function DialogDemo() {
           </Button>
         </div>
       </Dialog>
+    </>
+  )
+}
+
+const POPOVER_SHORT = 'Dumpster arrives at 10 AM.'
+const POPOVER_LONG = Array.from(
+  { length: 8 },
+  (_, index) =>
+    `Line ${index + 1}. Bring the long ladder and the tile saw; the client asked to keep the driveway clear until noon.`,
+).join('\n')
+
+export function PopoverDemo() {
+  const [behindClicks, setBehindClicks] = useState(0)
+  return (
+    <>
+      <Variant label="element behind (above the triggers, popovers open below them): open one, then tap here; it only closes the popover and the count stays">
+        <Button onClick={() => setBehindClicks((count) => count + 1)}>Behind button</Button>
+        <Readout>clicks: {behindClicks}</Readout>
+      </Variant>
+      <Variant label="short text">
+        <Popover label="Short popover" trigger={<Button variant="ghost">Short</Button>}>
+          <p className="m-0">{POPOVER_SHORT}</p>
+        </Popover>
+      </Variant>
+      <Variant label="long text (scrolls inside, max 15rem tall)">
+        <Popover label="Long popover" trigger={<Button variant="ghost">Long</Button>}>
+          <p className="m-0 whitespace-pre-line">{POPOVER_LONG}</p>
+        </Popover>
+      </Variant>
+      <Variant label="trigger at the right edge (stays 12px inside the viewport)">
+        <div className="flex w-full justify-end">
+          <Popover
+            label="Right edge popover"
+            trigger={
+              <IconButton label="Open popover at the right edge" size="sm" variant="ghost" className="text-accent">
+                <Icon name="comment" />
+              </IconButton>
+            }
+          >
+            <p className="m-0 whitespace-pre-line">{POPOVER_LONG}</p>
+          </Popover>
+        </div>
+      </Variant>
+    </>
+  )
+}
+
+export function SwitchDemo() {
+  const [allNames, setAllNames] = useState(true)
+  const [other, setOther] = useState(false)
+  const [toggles, setToggles] = useState(0)
+  return (
+    <>
+      <Readout>
+        "All names": {allNames ? 'on' : 'off'} | second switch: {other ? 'on' : 'off'} | toggles: {toggles}. Tab to a
+        switch, then Space or Enter toggles it.
+      </Readout>
+      <Variant label="on (starts on), in a summary line like the day view's">
+        <div className="flex w-full max-w-[313px] items-center justify-between gap-2 rounded-lg border border-dashed border-border px-2 py-1 text-[13px] font-semibold text-muted">
+          <span>3 jobs</span>
+          <Switch
+            label="All names"
+            checked={allNames}
+            onCheckedChange={(checked) => {
+              setAllNames(checked)
+              setToggles((count) => count + 1)
+            }}
+          />
+        </div>
+      </Variant>
+      <Variant label="off (starts off), on white">
+        <div className="rounded-lg bg-surface px-3 py-3">
+          <Switch
+            label="All names"
+            checked={other}
+            onCheckedChange={(checked) => {
+              setOther(checked)
+              setToggles((count) => count + 1)
+            }}
+          />
+        </div>
+      </Variant>
     </>
   )
 }
