@@ -16,6 +16,7 @@ import {
   WEEK_DATES,
   dayColumn,
   dayRow,
+  dismissDayPicker,
   employeeNameOf,
   findWeekList,
   jobCard,
@@ -223,6 +224,7 @@ describe('fixture preconditions', () => {
 describe('Crew view on the phone day view', () => {
   it('Default view: on a first visit, a published day opens with "All names" on, the address under each name and every crew member with a title, supervisors first', async () => {
     const { user } = renderSchedulePage(WEEK_URL, { identity: null })
+    await dismissDayPicker(user)
     await user.click(dayRow(await findWeekList(), MONDAY_NAME))
     const agenda = await findAgenda('Monday')
 
@@ -328,6 +330,7 @@ describe('Crew view on the phone day view', () => {
 
   it('View remembered: after turning the switch off, reopening the application opens the day view with the switch off', async () => {
     const first = renderSchedulePage(WEEK_URL)
+    await dismissDayPicker(first.user)
     await first.user.click(dayRow(await findWeekList(), MONDAY_NAME))
     await findAgenda('Monday')
     await first.user.click(getCrewSwitch())
@@ -336,6 +339,7 @@ describe('Crew view on the phone day view', () => {
 
     // A later visit: nothing but what the device stored (identity included) carries over.
     const { user } = renderSchedulePage(WEEK_URL, { identity: null })
+    await dismissDayPicker(user)
     await user.click(dayRow(await findWeekList(), MONDAY_NAME))
     const agenda = await findAgenda('Monday')
     expect(getCrewSwitch()).toHaveAttribute('aria-checked', 'false')
@@ -477,7 +481,8 @@ describe('Crew view on the phone day view', () => {
   })
 
   it('the phone week overview has no switch', async () => {
-    renderSchedulePage(WEEK_URL)
+    const { user } = renderSchedulePage(WEEK_URL)
+    await dismissDayPicker(user)
     await findWeekList()
     expect(screen.queryAllByRole('switch')).toHaveLength(0)
   })

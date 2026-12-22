@@ -9,6 +9,7 @@ import {
   MONDAY,
   dayColumn,
   dayRow,
+  dismissDayPicker,
   findWeekList,
   jobCard,
   jobNameOf,
@@ -64,6 +65,7 @@ describe('fixture preconditions', () => {
 describe('Comment indicator on job cards: phone day view', () => {
   it('Job with a comment / Job without a comment: each card shows the icon only when its comment is not blank', async () => {
     const { user } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     const agenda = await openMonday(user)
     const jobs = within(agenda).getByRole('list', { name: 'Jobs' })
     expect(commentButtonOf(jobs, NUMBER_2402)).toBeInTheDocument()
@@ -75,6 +77,7 @@ describe('Comment indicator on job cards: phone day view', () => {
 
   it('Reading the comment: the icon shows the full comment and the job detail does not open', async () => {
     const { user, params, history } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     const agenda = await openMonday(user)
     const indexBefore = history.index
 
@@ -90,6 +93,7 @@ describe('Comment indicator on job cards: phone day view', () => {
 
   it('Closing the comment: Escape closes it and the day view is unchanged', async () => {
     const { user, params, history } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     const agenda = await openMonday(user)
     const search = history.location.search
     const icon = commentButtonOf(agenda, NUMBER_2402)!
@@ -108,6 +112,7 @@ describe('Comment indicator on job cards: phone day view', () => {
 
   it('Closing the comment: a tap outside closes it without opening a job detail', async () => {
     const { user, params, history } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     const agenda = await openMonday(user)
     const search = history.location.search
     await user.click(commentButtonOf(agenda, NUMBER_2402)!)
@@ -125,6 +130,7 @@ describe('Comment indicator on job cards: phone day view', () => {
 
   it('Card opens the detail: tapping the card outside its comment icon still opens the job sheet', async () => {
     const { user, params } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     const agenda = await openMonday(user)
     await user.click(jobCard(agenda, NUMBER_2402))
     expect(await screen.findByRole('dialog', { name: PANEL_2402 })).toBeInTheDocument()

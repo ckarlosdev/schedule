@@ -138,16 +138,18 @@ export function DayNavigatorDemo() {
     setLastAction(action)
   }
   const back = () => setLastAction('week view')
+  const pickDay = (action: string) => () => setLastAction(action)
   return (
     <>
       <Readout>date: {date} | last action: {lastAction}</Readout>
-      <Variant label="short label (formatWeekdayShortMonthDay), interactive">
+      <Variant label="short label (formatWeekdayShortMonthDay), interactive; the date button calls onPickDay">
         <div className="w-full max-w-md">
           <DayNavigator
             dayLabel={formatWeekdayShortMonthDay(date)}
             onBack={back}
             onPrevious={() => step(-1, 'previous day')}
             onNext={() => step(1, 'next day')}
+            onPickDay={pickDay('pick day')}
           />
         </div>
       </Variant>
@@ -158,6 +160,7 @@ export function DayNavigatorDemo() {
             onBack={back}
             onPrevious={() => step(-1, 'previous day')}
             onNext={() => step(1, 'next day')}
+            onPickDay={pickDay('pick day (296px)')}
           />
         </div>
       </Variant>
@@ -168,6 +171,7 @@ export function DayNavigatorDemo() {
             onBack={back}
             onPrevious={() => setLastAction('previous day (long label)')}
             onNext={() => setLastAction('next day (long label)')}
+            onPickDay={pickDay('pick day (long label)')}
           />
         </div>
       </Variant>

@@ -12,6 +12,7 @@ export type IconName =
   | 'calendar'
   | 'chevron-left'
   | 'chevron-right'
+  | 'chevron-down'
   | 'close'
   | 'user'
   | 'inbox'
@@ -56,6 +57,8 @@ export const ICON_PATHS: Record<IconName, ReactNode> = {
   ),
   'chevron-left': <path d="m15 18-6-6 6-6" />,
   'chevron-right': <path d="m9 18 6-6-6-6" />,
+  // Not in the prototype; same stroke style as the other chevrons.
+  'chevron-down': <path d="m6 9 6 6 6-6" />,
   close: <path d="M6 6l12 12M18 6 6 18" />,
   user: (
     <>

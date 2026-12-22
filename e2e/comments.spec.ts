@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { addDays, formatWeekdayMonthDay, todayIso, weekStartOf } from '../src/lib/dates'
 import { createFixture } from '../src/mocks/fixture'
+import { dismissDayPicker } from './dayPicker'
 
 /**
  * Happy path of change day-view-all-names-and-comments, group 1 (tasks.md 1.8; schedule-browsing
@@ -55,6 +56,8 @@ async function mondayJobs(page: Page, isMobile: boolean) {
 test('a job with a comment -> "Show comment" shows it, no job detail opens -> Escape closes it', async ({ page, isMobile }) => {
   await skipIdentity(page)
   await page.goto('/')
+  // Phones open the day picker on load (change phone-start-day-picker): dismiss it for the week.
+  if (isMobile) await dismissDayPicker(page)
 
   const jobs = await mondayJobs(page, isMobile)
   const card = jobs

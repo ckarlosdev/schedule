@@ -8,6 +8,7 @@ import {
   MONDAY,
   WEEK_DATES,
   dayRow,
+  dismissDayPicker,
   employeeNameOf,
   findWeekList,
   jobNumbersOn,
@@ -70,6 +71,7 @@ describe('Mode remembered by the previous version', () => {
   it('a stored employee and a legacy "My week" open in "Everyone" with the same employee; after selecting "My week", later visits open in "My week"', async () => {
     restoreStorageAfterLoad()
     const { user, unmount } = renderSchedulePage('/', { identity: null })
+    await dismissDayPicker(user)
 
     const list = await findWeekList()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -88,7 +90,8 @@ describe('Mode remembered by the previous version', () => {
 
     // A later visit on the same device.
     unmount()
-    renderSchedulePage('/', { identity: null })
+    const later = renderSchedulePage('/', { identity: null })
+    await later.dismissDayPicker()
     const reopened = await findWeekList()
     expect(modeRadio('My week')).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByRole('button', { name: `Identity: ${MARIA}` })).toBeInTheDocument()

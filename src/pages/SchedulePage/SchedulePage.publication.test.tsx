@@ -23,6 +23,7 @@ import {
   absencesOn,
   dayColumn,
   dayRow,
+  dismissDayPicker,
   findWeekList,
   jobCardNumbers,
   jobNumberOf,
@@ -144,7 +145,8 @@ describe('fixture preconditions', () => {
 
 describe('Unpublished day notice (Everyone)', () => {
   it('Phone week overview: next Thursday to Saturday show the notice; the published days keep their jobs and absences', async () => {
-    renderSchedulePage(NEXT_WEEK_URL)
+    const { user } = renderSchedulePage(NEXT_WEEK_URL)
+    await dismissDayPicker(user)
     const list = await findWeekList()
     expect(rangeLabel()).toHaveTextContent(formatWeekRange(NEXT_WEEK_START))
     // All seven days stay in the week.
@@ -170,6 +172,7 @@ describe('Unpublished day notice (Everyone)', () => {
   // Change quieter-start-and-day-nav: the previous / next-day controls are now in the app header.
   it('Phone day view: the unpublished Thursday shows the notice and no job cards or absences; the header\'s day controls still work', async () => {
     const { user, params } = renderSchedulePage(NEXT_WEEK_URL)
+    await dismissDayPicker(user)
     await user.click(dayRow(await findWeekList(), dayName(UNPUBLISHED_THURSDAY)))
 
     let agenda = screen.getByRole('region', { name: /^Thursday/ })
@@ -231,6 +234,7 @@ describe('Today not published', () => {
 
   it('phone: today is still labeled "Today" and shows the notice; its day view keeps the "Today" badge', async () => {
     const { user } = renderSchedulePage('/', { handlers: [withoutToday] })
+    await dismissDayPicker(user)
     const list = await findWeekList()
     const today = dayRow(list, dayName(TODAY))
     expect(today).toHaveAccessibleName(`${dayName(TODAY)}, Today: ${UNPUBLISHED_DAY_MESSAGE}`)
@@ -264,6 +268,7 @@ describe('Unpublished days in modes and filters', () => {
     expect(hiddenJobs.length).toBeGreaterThan(0)
 
     const { user } = renderSchedulePage(NEXT_WEEK_URL, { identity: employeeId, mode: 'mine' })
+    await dismissDayPicker(user)
     const list = await findWeekList()
     expect(within(screen.getByRole('radiogroup', { name: 'Schedule mode' })).getByRole('radio', { name: 'My week' })).toHaveAttribute(
       'aria-checked',
@@ -300,7 +305,8 @@ describe('Unpublished days in modes and filters', () => {
 
   it('My week with an absence on an unpublished day: the published day shows the absence, the unpublished one the notice', async () => {
     const employeeId = SPLIT_ABSENT_ID
-    renderSchedulePage(NEXT_WEEK_URL, { identity: employeeId, mode: 'mine' })
+    const { user } = renderSchedulePage(NEXT_WEEK_URL, { identity: employeeId, mode: 'mine' })
+    await dismissDayPicker(user)
     const list = await findWeekList()
     expectUnpublishedRows(list)
     const absentPublished = NEXT_PUBLISHED.find((date) =>
@@ -313,7 +319,8 @@ describe('Unpublished days in modes and filters', () => {
 
   it('Job filter across a partially published week: the published day shows the job, the unpublished day the notice', async () => {
     const number = jobNumberOf(SPLIT_JOB_ID)
-    renderSchedulePage(`${NEXT_WEEK_URL}&job=${SPLIT_JOB_ID}`)
+    const { user } = renderSchedulePage(`${NEXT_WEEK_URL}&job=${SPLIT_JOB_ID}`)
+    await dismissDayPicker(user)
     const list = await findWeekList()
     await waitFor(() => expect(screen.getByRole('button', { name: 'Clear filter' })).toBeInTheDocument())
 
@@ -343,7 +350,8 @@ describe('Unpublished days in modes and filters', () => {
   it('Employee filter across a partially published week: the unpublished days show the notice, not the employee\'s jobs', async () => {
     const employeeId = SPLIT_EMPLOYEE_ID
     const hiddenJobs = UNPUBLISHED.flatMap((date) => jobNumbersOn(date, (crew) => crew.includes(employeeId)))
-    renderSchedulePage(`${NEXT_WEEK_URL}&employee=${employeeId}`)
+    const { user } = renderSchedulePage(`${NEXT_WEEK_URL}&employee=${employeeId}`)
+    await dismissDayPicker(user)
     const list = await findWeekList()
     await waitFor(() => expect(screen.getByRole('button', { name: 'Clear filter' })).toBeInTheDocument())
 
@@ -408,6 +416,7 @@ describe('Published days unavailable (fail closed)', () => {
 
   it('phone: a published-days 500 shows the error with Retry and no day data or notices; Retry shows the week', async () => {
     const { user } = renderSchedulePage(NEXT_WEEK_URL, { handlers: [failPublishedDaysOnce(NEXT_WEEK_START)] })
+    await dismissDayPicker(user)
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent("Couldn't load the schedule.")
     expect(screen.queryByRole('list', { name: 'Days of the week' })).not.toBeInTheDocument()

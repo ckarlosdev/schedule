@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { addDays, formatWeekdayMonthDay, todayIso, weekStartOf } from '../src/lib/dates'
 import { FIXTURE_REFS } from '../src/mocks/fixture'
+import { dismissDayPicker } from './dayPicker'
 
 /**
  * Happy paths of change brand-light-theme-published-days, group 1 (tasks.md 1.6; app-branding spec),
@@ -80,8 +81,10 @@ test.describe('app branding', () => {
     await chooseMariaInEveryone(page)
   })
 
-  test('Company logo in the header: the HM Brandt Demolition logo is visible and undistorted', async ({ page }) => {
+  test('Company logo in the header: the HM Brandt Demolition logo is visible and undistorted', async ({ page, isMobile }) => {
     await page.goto('/')
+    // Phones open the day picker on load (change phone-start-day-picker); the header is behind it.
+    if (isMobile) await dismissDayPicker(page)
 
     const banner = page.getByRole('banner')
     const logo = banner.getByRole('img', { name: 'HM Brandt Demolition' })
@@ -103,6 +106,7 @@ test.describe('app branding', () => {
 
   test('Accessibility check: the week view has no color-contrast violations', async ({ page, isMobile }) => {
     await page.goto('/')
+    if (isMobile) await dismissDayPicker(page)
     await waitForWeek(page, isMobile)
     await waitForAnimations(page)
 
@@ -111,6 +115,7 @@ test.describe('app branding', () => {
 
   test('Accessibility check: an open job detail has no color-contrast violations', async ({ page, isMobile }) => {
     await page.goto('/')
+    if (isMobile) await dismissDayPicker(page)
     const monday = await waitForWeek(page, isMobile)
 
     if (isMobile) {

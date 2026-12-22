@@ -18,6 +18,8 @@ export interface AppHeaderDayNav {
   onBack: () => void
   onPrevious: () => void
   onNext: () => void
+  /** The day label was activated: the page opens the day picker. */
+  onPickDay: () => void
 }
 
 export interface AppHeaderProps {
@@ -28,7 +30,7 @@ export interface AppHeaderProps {
   onToday: () => void
   /**
    * When set, the navigation row shows the day navigator ("Week view", previous / next day and
-   * this label) in place of the week navigator. The page sets it only on phones with a day open.
+   * this label, which opens the day picker) in place of the week navigator. The page sets it only on phones with a day open.
    */
   dayNav?: AppHeaderDayNav | null
   /** Catalogs for the search suggestions. */
@@ -178,6 +180,7 @@ export function AppHeader({
           onBack={dayNav.onBack}
           onPrevious={dayNav.onPrevious}
           onNext={dayNav.onNext}
+          onPickDay={dayNav.onPickDay}
           // min-w-0 lets the grid item shrink below its content, so the day label truncates.
           className="min-w-0 [grid-area:nav]"
         />

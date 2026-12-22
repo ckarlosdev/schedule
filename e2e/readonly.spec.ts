@@ -2,6 +2,7 @@ import { expect, test, type BrowserContext, type Page, type Request } from '@pla
 import { addDays, formatWeekRange, formatWeekdayMonthDay, todayIso, weekRange, weekStartOf, type DateRange } from '../src/lib/dates'
 import { UNPUBLISHED_DAY_MESSAGE } from '../src/lib/schedule'
 import { FIXTURE_REFS, createFixture } from '../src/mocks/fixture'
+import { dismissDayPicker } from './dayPicker'
 
 /**
  * Happy path of change brand-light-theme-published-days, group 4 (tasks.md 4.3; schedule-publication
@@ -161,6 +162,8 @@ test.describe('Browsing the schedule', () => {
     async ({ context, page }) => {
       const requests = recordRequests(context)
       await page.goto('/')
+      // The day picker opens on load (change phone-start-day-picker): dismiss it for the week overview.
+      await dismissDayPicker(page)
 
       const monday = phoneDayRow(page, MONDAY)
       await expect(monday).toContainText('2402')

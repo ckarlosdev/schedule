@@ -1,4 +1,5 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import App from '../../App'
@@ -17,6 +18,7 @@ import {
   absencesOn,
   dayColumn,
   dayRow,
+  dismissDayPicker,
   employeeNameOf,
   findWeekList,
   jobCard,
@@ -60,7 +62,8 @@ function dayNav() {
 
 describe('Sunday-to-Saturday week', () => {
   it('Opening the app on a Wednesday: shows the week of Sun Nov 29 - Sat Dec 5, 2026', async () => {
-    const { params } = renderSchedulePage('/')
+    const { user, params } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     const list = await findWeekList()
     expect(rangeLabel()).toHaveTextContent('Nov 29 - Dec 5, 2026')
     const rows = within(list).getAllByRole('button')
@@ -73,7 +76,8 @@ describe('Sunday-to-Saturday week', () => {
   })
 
   it('Today is highlighted: only Wednesday, December 2 is labeled "Today" (phone)', async () => {
-    renderSchedulePage('/')
+    const { user } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     const list = await findWeekList()
     const today = dayRow(list, formatWeekdayMonthDay(TODAY))
     expect(today.getAttribute('aria-label')).toMatch(/^Wednesday, December 2, Today:/)
@@ -93,6 +97,7 @@ describe('Sunday-to-Saturday week', () => {
 describe('Week navigation', () => {
   it('Next week: shows Dec 6 - Dec 12, 2026 and the header reads that range (replace, no new entry)', async () => {
     const { user, params, history } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     await findWeekList()
     await user.click(screen.getByRole('button', { name: 'Next week' }))
 
@@ -107,6 +112,7 @@ describe('Week navigation', () => {
 
   it('Previous week: shows Nov 22 - Nov 28, 2026', async () => {
     const { user, params } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     await findWeekList()
     await user.click(screen.getByRole('button', { name: 'Previous week' }))
     expect(rangeLabel()).toHaveTextContent('Nov 22 - Nov 28, 2026')
@@ -116,6 +122,7 @@ describe('Week navigation', () => {
 
   it('Back to today: from a week without today, "Today" shows the week containing today', async () => {
     const { user, params } = renderSchedulePage('/?week=2026-12-13')
+    await dismissDayPicker(user)
     await findWeekList()
     expect(rangeLabel()).toHaveTextContent('Dec 13 - Dec 19, 2026')
 
@@ -127,7 +134,8 @@ describe('Week navigation', () => {
   })
 
   it('Swiping to the next week: a swipe left on the phone week overview shows the next week', async () => {
-    renderSchedulePage('/')
+    const { user } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     const list = await findWeekList()
     swipe(list, -120)
     await waitFor(() => expect(rangeLabel()).toHaveTextContent('Dec 6 - Dec 12, 2026'))
@@ -136,9 +144,12 @@ describe('Week navigation', () => {
 
 describe('Loading and errors', () => {
   it('shows the "Loading schedule" status, and no "No jobs", until the week loads', async () => {
-    renderSchedulePage('/')
-    expect(screen.getByRole('status', { name: 'Loading schedule' })).toBeInTheDocument()
+    const { user } = renderSchedulePage('/')
+    // On a phone the day picker opens over the loading week (design.md Risks: the modal covers the
+    // skeleton), which hides the page from assistive technology until it is dismissed.
+    expect(screen.getByRole('status', { name: 'Loading schedule', hidden: true })).toBeInTheDocument()
     expect(screen.queryByText('No jobs')).not.toBeInTheDocument()
+    await dismissDayPicker(user)
     await findWeekList()
     expect(screen.queryByRole('status', { name: 'Loading schedule' })).not.toBeInTheDocument()
   })
@@ -149,6 +160,7 @@ describe('Loading and errors', () => {
         http.get(SCHEDULES_URL, () => HttpResponse.json({ message: 'boom' }, { status: 500 }), { once: true }),
       ],
     })
+    await dismissDayPicker(user)
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent("Couldn't load the schedule.")
     expect(screen.queryByText('No jobs')).not.toBeInTheDocument()
@@ -165,7 +177,8 @@ describe('Loading and errors', () => {
 
 describe('Unknown path', () => {
   it('redirects an unknown path to / and shows the schedule (memory router)', async () => {
-    const { history } = renderSchedulePage('/no/such/page')
+    const { user, history } = renderSchedulePage('/no/such/page')
+    await dismissDayPicker(user)
     await findWeekList()
     expect(history.location.pathname).toBe('/')
   })
@@ -177,13 +190,15 @@ describe('Unknown path', () => {
     render(<App />)
     await waitFor(() => expect(window.location.pathname).toBe('/'))
     expect(window.history.length).toBe(lengthBefore)
+    await dismissDayPicker(userEvent.setup())
     expect(await findWeekList()).toBeInTheDocument()
   })
 })
 
 describe('Layout switch at 768px (useMediaQuery)', () => {
   it('shows the phone week list below 768px and the seven-column grid from 768px, live', async () => {
-    renderSchedulePage('/', { width: 767 })
+    const { user } = renderSchedulePage('/', { width: 767 })
+    await dismissDayPicker(user)
     await findWeekList()
     expect(screen.queryAllByRole('region')).toHaveLength(0)
 
@@ -201,7 +216,8 @@ describe('Layout switch at 768px (useMediaQuery)', () => {
 
 describe('Phone week overview', () => {
   it('Day with jobs and absences: the Monday row shows its job chips and the number of absences', async () => {
-    renderSchedulePage('/')
+    const { user } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     const row = dayRow(await findWeekList(), MONDAY_NAME)
     const numbers = jobNumbersOn(MONDAY)
     const absent = absencesOn(MONDAY).length
@@ -212,7 +228,8 @@ describe('Phone week overview', () => {
   })
 
   it('Day without jobs: the Sunday row shows "No jobs"', async () => {
-    renderSchedulePage('/')
+    const { user } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     expect(schedulesOn(SUNDAY)).toHaveLength(0)
     const row = dayRow(await findWeekList(), formatWeekdayMonthDay(SUNDAY))
     expect(within(row).getByText('No jobs')).toBeInTheDocument()
@@ -222,6 +239,7 @@ describe('Phone week overview', () => {
 describe('Phone day view and job detail', () => {
   it('Opening a day: tapping Monday lists its jobs and absences (push)', async () => {
     const { user, params, history } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     await user.click(dayRow(await findWeekList(), MONDAY_NAME))
 
     const agenda = screen.getByRole('region', { name: /Monday/ })
@@ -248,6 +266,7 @@ describe('Phone day view and job detail', () => {
 
   it('"Week view" in the header returns to the week overview through history', async () => {
     const { user, history } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     await user.click(dayRow(await findWeekList(), MONDAY_NAME))
     await user.click(within(dayNav()).getByRole('button', { name: 'Back to week view' }))
     expect(await findWeekList()).toBeInTheDocument()
@@ -256,6 +275,7 @@ describe('Phone day view and job detail', () => {
 
   it('browser Back from the day view returns to the week overview', async () => {
     const { user, back } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     await user.click(dayRow(await findWeekList(), MONDAY_NAME))
     back()
     expect(await findWeekList()).toBeInTheDocument()
@@ -263,6 +283,7 @@ describe('Phone day view and job detail', () => {
 
   it('Moving between days: the header\'s "Next day" on Saturday shows the following Sunday, the header reads it, and the week advances', async () => {
     const { user, params, history } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     await user.click(dayRow(await findWeekList(), formatWeekdayMonthDay(SATURDAY)))
     expect(screen.getByRole('region', { name: /^Saturday/ })).toBeInTheDocument()
     expect(dayNav()).toHaveTextContent(formatWeekdayShortMonthDay(SATURDAY))
@@ -285,6 +306,7 @@ describe('Phone day view and job detail', () => {
 
   it('Full job detail: tapping a job opens the sheet with its crew; Close keeps the day view', async () => {
     const { user, params } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     await user.click(dayRow(await findWeekList(), MONDAY_NAME))
     await user.click(jobCard(screen.getByRole('region', { name: /Monday/ }), jobNumberOf(JOB_2402_ID)))
 
@@ -303,6 +325,7 @@ describe('Phone day view and job detail', () => {
 
   it('Back button closes the detail: the day view remains', async () => {
     const { user, back, params } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     await user.click(dayRow(await findWeekList(), MONDAY_NAME))
     await user.click(jobCard(screen.getByRole('region', { name: /Monday/ }), jobNumberOf(JOB_2402_ID)))
     await screen.findByRole('dialog', { name: PANEL_2402 })
@@ -316,6 +339,7 @@ describe('Phone day view and job detail', () => {
 
   it('Closing the sheet on a phone: Escape closes it and the previous view is unchanged', async () => {
     const { user } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     await user.click(dayRow(await findWeekList(), MONDAY_NAME))
     await user.click(jobCard(screen.getByRole('region', { name: /Monday/ }), jobNumberOf(JOB_2402_ID)))
     await screen.findByRole('dialog', { name: PANEL_2402 })
@@ -345,6 +369,7 @@ describe('Phone day view and job detail', () => {
 describe('Phone day view: day navigator in the header', () => {
   it('One date on screen: the header shows "Week view", the short date and previous / next day, without the week range or "Today"', async () => {
     const { user } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     await user.click(dayRow(await findWeekList(), MONDAY_NAME))
 
     const nav = dayNav()
@@ -364,6 +389,7 @@ describe('Phone day view: day navigator in the header', () => {
 
   it('One date on screen: the day view shows the number of jobs, and no other date or navigation controls', async () => {
     const { user } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     await user.click(dayRow(await findWeekList(), MONDAY_NAME))
     const agenda = screen.getByRole('region', { name: /^Monday/ })
     const heading = within(agenda).getByRole('heading', { level: 2 })
@@ -391,6 +417,7 @@ describe('Phone day view: day navigator in the header', () => {
 
   it('One date on screen (today): the day view shows "Today" and the count; the header has no "Today"', async () => {
     const { user } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     await user.click(dayRow(await findWeekList(), formatWeekdayMonthDay(TODAY)))
     const agenda = screen.getByRole('region', { name: /^Wednesday/ })
     const count = schedulesOn(TODAY).length
@@ -405,6 +432,7 @@ describe('Phone day view: day navigator in the header', () => {
 
   it('Returning to the week overview: "Week view" shows that day\'s week, and the header shows its range again', async () => {
     const { user, params } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     await user.click(dayRow(await findWeekList(), formatWeekdayMonthDay(SATURDAY)))
     // Into the next week from the header: Sunday, December 6.
     await user.click(within(dayNav()).getByRole('button', { name: 'Next day' }))
@@ -423,6 +451,7 @@ describe('Phone day view: day navigator in the header', () => {
 
   it('Returning to the week overview (same week): the header reads Nov 29 - Dec 5, 2026 again', async () => {
     const { user } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     await user.click(dayRow(await findWeekList(), MONDAY_NAME))
     expect(screen.queryByRole('navigation', { name: 'Week navigation' })).not.toBeInTheDocument()
     await user.click(within(dayNav()).getByRole('button', { name: 'Back to week view' }))
@@ -432,6 +461,7 @@ describe('Phone day view: day navigator in the header', () => {
 
   it('the header label follows the day when the day view is swiped', async () => {
     const { user } = renderSchedulePage('/')
+    await dismissDayPicker(user)
     await user.click(dayRow(await findWeekList(), MONDAY_NAME))
     swipe(screen.getByRole('region', { name: /^Monday/ }), -200)
     expect(await screen.findByRole('region', { name: /^Tuesday/ })).toBeInTheDocument()
@@ -576,9 +606,21 @@ describe('View state in the URL', () => {
     expect(screen.queryByRole('navigation', { name: 'Week navigation', hidden: true })).not.toBeInTheDocument()
   })
 
+  // With no valid day and no job, the phone day picker opens on load and is dismissed first.
   it.each([
     ['a malformed week', '/?week=2026-13-45', 'Nov 29 - Dec 5, 2026'],
     ['a malformed week and day', '/?week=garbage&day=nope', 'Nov 29 - Dec 5, 2026'],
+  ])('Invalid URL parameters: %s shows the right week without an error', async (_, url, range) => {
+    const { user } = renderSchedulePage(url)
+    await dismissDayPicker(user)
+    await findWeekList()
+    expect(rangeLabel()).toHaveTextContent(range)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  // A job in the URL opens no day picker, even when that job is not in the week.
+  it.each([
     ['a valid week with a job not scheduled in it', '/?week=2026-12-06&entry=999999', 'Dec 6 - Dec 12, 2026'],
   ])('Invalid URL parameters: %s shows the right week without an error', async (_, url, range) => {
     renderSchedulePage(url)

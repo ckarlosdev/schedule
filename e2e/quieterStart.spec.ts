@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { addDays, formatWeekdayMonthDay, todayIso, weekStartOf } from '../src/lib/dates'
 import { FIXTURE_REFS, createFixture } from '../src/mocks/fixture'
+import { dismissDayPicker } from './dayPicker'
 
 /**
  * Happy paths of change quieter-start-and-day-nav, group 1 (tasks.md 1.5; my-schedule spec "First
@@ -42,6 +43,12 @@ async function expectFullMonday(page: Page, isMobile: boolean) {
 
 test('first visit: the week shows without a dialog and the identity menu reads "Not set"', async ({ page, isMobile }) => {
   await page.goto('/')
+  if (isMobile) {
+    // Phones open the day picker on load (change phone-start-day-picker), never "Who are you?".
+    await expect(page.getByRole('dialog')).toHaveCount(1)
+    await expect(page.getByRole('dialog', { name: 'Who are you?' })).toHaveCount(0)
+    await dismissDayPicker(page)
+  }
 
   await expectFullMonday(page, isMobile)
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -51,6 +58,7 @@ test('first visit: the week shows without a dialog and the identity menu reads "
 
 test('choosing an employee from the identity pill keeps "Everyone" selected', async ({ page, isMobile }) => {
   await page.goto('/')
+  if (isMobile) await dismissDayPicker(page)
   await expectFullMonday(page, isMobile)
 
   await page.getByRole('button', { name: 'Identity: Not set' }).click()

@@ -8,6 +8,7 @@ import {
   weekStartOf,
 } from '../src/lib/dates'
 import { createFixture } from '../src/mocks/fixture'
+import { dismissDayPicker } from './dayPicker'
 
 /**
  * Happy path of change quieter-start-and-day-nav, group 2 (tasks.md 2.7; schedule-browsing delta
@@ -46,6 +47,8 @@ test.describe('mobile', { tag: '@mobile' }, () => {
   test('open a day -> next day from the header -> "Week view" returns to the week', async ({ page }) => {
     await skipIdentity(page)
     await page.goto('/')
+    // The day picker opens on load (change phone-start-day-picker): dismiss it for the week overview.
+    await dismissDayPicker(page)
 
     const weekNav = page.getByRole('navigation', { name: 'Week navigation' })
     await expect(weekNav).toContainText(formatWeekRange(WEEK_START))

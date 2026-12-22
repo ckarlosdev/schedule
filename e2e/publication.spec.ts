@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { addDays, formatWeekRange, formatWeekdayMonthDay, todayIso, weekStartOf } from '../src/lib/dates'
 import { UNPUBLISHED_DAY_MESSAGE } from '../src/lib/schedule'
 import { FIXTURE_REFS, createFixture } from '../src/mocks/fixture'
+import { dismissDayPicker } from './dayPicker'
 
 /**
  * Happy path of change brand-light-theme-published-days, group 3 (tasks.md 3.4; schedule-publication
@@ -27,9 +28,11 @@ async function skipIdentity(page: Page) {
   })
 }
 
-async function goToNextWeek(page: Page) {
+async function goToNextWeek(page: Page, isMobile: boolean) {
   await skipIdentity(page)
   await page.goto('/')
+  // Phones open the day picker on load (change phone-start-day-picker): dismiss it for the week.
+  if (isMobile) await dismissDayPicker(page)
   await page.getByRole('button', { name: 'Next week' }).click()
   await expect(page.getByRole('navigation', { name: 'Week navigation' })).toContainText(formatWeekRange(NEXT_WEEK_START))
 }
@@ -40,7 +43,7 @@ test.beforeAll(() => {
 
 test.describe('mobile', { tag: '@mobile' }, () => {
   test('next week: the Thursday row shows "Schedule not published yet"; Monday still shows its jobs', async ({ page }) => {
-    await goToNextWeek(page)
+    await goToNextWeek(page, true)
     const list = page.getByRole('list', { name: 'Days of the week' })
 
     const thursday = list.getByRole('button', { name: new RegExp(`^${formatWeekdayMonthDay(NEXT_THURSDAY)}[,:]`) })
@@ -57,7 +60,7 @@ test.describe('mobile', { tag: '@mobile' }, () => {
 
 test.describe('desktop', { tag: '@desktop' }, () => {
   test('next week: the Thursday column shows "Schedule not published yet"; Monday still shows its jobs', async ({ page }) => {
-    await goToNextWeek(page)
+    await goToNextWeek(page, false)
 
     const thursday = page.getByRole('region', { name: formatWeekdayMonthDay(NEXT_THURSDAY) })
     await expect(thursday.getByText(UNPUBLISHED_DAY_MESSAGE)).toBeVisible()

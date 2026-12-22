@@ -23,6 +23,7 @@ import {
   absencesOn,
   dayColumn,
   dayRow,
+  dismissDayPicker,
   employeeNameOf,
   findWeekList,
   jobCard,
@@ -99,7 +100,7 @@ describe('fixture preconditions', () => {
 describe('Identify the user from the identity menu', () => {
   it('First visit: no picker, the full schedule ("Everyone") and the identity menu reads "Not set"', async () => {
     const gate = createGate()
-    const { client } = renderSchedulePage('/', {
+    const { user, client } = renderSchedulePage('/', {
       identity: null,
       handlers: [
         http.get(EMPLOYEES_URL, async () => {
@@ -108,6 +109,7 @@ describe('Identify the user from the identity menu', () => {
         }),
       ],
     })
+    await dismissDayPicker(user)
     await screen.findByRole('status', { name: 'Loading schedule' })
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
@@ -140,6 +142,7 @@ describe('Identify the user from the identity menu', () => {
 
   it('Opening the picker from the identity menu: "Change" shows "Who are you?" listing only Active employees', async () => {
     const { user } = renderSchedulePage('/', { identity: null })
+    await dismissDayPicker(user)
     await findWeekList()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 
@@ -157,6 +160,7 @@ describe('Identify the user from the identity menu', () => {
 
   it('Searching the picker: "mar" lists only Active employees whose first or last name contains it', async () => {
     const { user } = renderSchedulePage('/', { identity: null })
+    await dismissDayPicker(user)
     await findWeekList()
     await openIdentityMenu(user, 'Not set')
     await user.click(screen.getByRole('button', { name: 'Change' }))
@@ -176,6 +180,7 @@ describe('Identify the user from the identity menu', () => {
 
   it('Continuing without choosing: the picker closes, Everyone stays on screen and the menu still reads "Not set"', async () => {
     const { user, unmount } = renderSchedulePage('/', { identity: null })
+    await dismissDayPicker(user)
     await findWeekList()
     await openIdentityMenu(user, 'Not set')
     await user.click(screen.getByRole('button', { name: 'Change' }))
@@ -191,7 +196,8 @@ describe('Identify the user from the identity menu', () => {
 
     // The next visit still opens without a picker.
     unmount()
-    renderSchedulePage('/', { identity: null })
+    const later = renderSchedulePage('/', { identity: null })
+    await later.dismissDayPicker()
     await findWeekList()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Identity: Not set' })).toBeInTheDocument()
@@ -202,6 +208,7 @@ describe('Identify the user from the identity menu', () => {
     ['the close button', 'close'],
   ] as const)('dismissing the picker with %s only closes it: nothing is stored and the menu reads "Not set"', async (_, how) => {
     const { user } = renderSchedulePage('/', { identity: null })
+    await dismissDayPicker(user)
     await findWeekList()
     await openIdentityMenu(user, 'Not set')
     await user.click(screen.getByRole('button', { name: 'Change' }))
@@ -220,6 +227,7 @@ describe('Identify the user from the identity menu', () => {
 describe('Remember the chosen employee', () => {
   it('choosing an employee from the identity menu stores it without writing a mode', async () => {
     const { user } = renderSchedulePage('/', { identity: null })
+    await dismissDayPicker(user)
     await findWeekList()
     await openIdentityMenu(user, 'Not set')
     await user.click(screen.getByRole('button', { name: 'Change' }))
@@ -234,7 +242,8 @@ describe('Remember the chosen employee', () => {
   })
 
   it('Returning visit: no picker, the identity menu shows the employee and the last used mode ("My week") applies', async () => {
-    renderSchedulePage('/', { identity: MARIA_ID, mode: 'mine' })
+    const { user } = renderSchedulePage('/', { identity: MARIA_ID, mode: 'mine' })
+    await dismissDayPicker(user)
     const list = await findWeekList()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: `Identity: ${MARIA}` })).toBeInTheDocument()
@@ -245,7 +254,8 @@ describe('Remember the chosen employee', () => {
   })
 
   it('Returning visit: no picker, and the last used mode ("Everyone") applies', async () => {
-    renderSchedulePage('/', { identity: MARIA_ID, mode: 'everyone' })
+    const { user } = renderSchedulePage('/', { identity: MARIA_ID, mode: 'everyone' })
+    await dismissDayPicker(user)
     const list = await findWeekList()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: `Identity: ${MARIA}` })).toBeInTheDocument()
@@ -255,6 +265,7 @@ describe('Remember the chosen employee', () => {
 
   it('Changing the employee: in My week, "Change" -> pick another -> My week shows their schedule', async () => {
     const { user } = renderSchedulePage('/', { identity: MARIA_ID, mode: 'mine' })
+    await dismissDayPicker(user)
     await findWeekList()
     await openIdentityMenu(user, MARIA)
     await user.click(screen.getByRole('button', { name: 'Change' }))
@@ -279,6 +290,7 @@ describe('Remember the chosen employee', () => {
 
   it('changing the employee in Everyone does not change the mode', async () => {
     const { user } = renderSchedulePage('/', { identity: MARIA_ID, mode: 'everyone' })
+    await dismissDayPicker(user)
     await findWeekList()
     await openIdentityMenu(user, MARIA)
     await user.click(screen.getByRole('button', { name: 'Change' }))
@@ -295,6 +307,7 @@ describe('Remember the chosen employee', () => {
 
   it('dismissing the picker opened from "Change" keeps the current identity', async () => {
     const { user } = renderSchedulePage('/', { identity: MARIA_ID })
+    await dismissDayPicker(user)
     await findWeekList()
     await openIdentityMenu(user, MARIA)
     await user.click(screen.getByRole('button', { name: 'Change' }))
@@ -308,6 +321,7 @@ describe('Remember the chosen employee', () => {
 
   it('Identity menu "Clear": Everyone, "Not set", no picker and no mode switch', async () => {
     const { user } = renderSchedulePage('/', { identity: MARIA_ID })
+    await dismissDayPicker(user)
     await findWeekList()
     await openIdentityMenu(user, MARIA)
     await user.click(screen.getByRole('button', { name: 'Clear' }))
@@ -328,7 +342,8 @@ describe('Remember the chosen employee', () => {
     ['not "Active" (Rick Mason, terminated)', RICK_ID],
     ['no longer in the catalog', 99999],
   ])('Remembered employee no longer active: %s -> forgotten without a picker, Everyone and "Not set"', async (_, id) => {
-    renderSchedulePage('/', { identity: id, mode: 'mine' })
+    const { user } = renderSchedulePage('/', { identity: id, mode: 'mine' })
+    await dismissDayPicker(user)
     // The key is removed once the catalog has data, which is when the picker used to reopen.
     await waitFor(() => expect(localStorage.getItem('sq.identity')).toBeNull())
     const list = await findWeekList()
@@ -343,7 +358,8 @@ describe('Remember the chosen employee', () => {
 
 describe('My week mode', () => {
   it('Employee assigned on Monday and Tuesday: My week shows only 2402 on Monday and 2415 on Tuesday', async () => {
-    renderSchedulePage('/', { identity: MARIA_ID, mode: 'mine' })
+    const { user } = renderSchedulePage('/', { identity: MARIA_ID, mode: 'mine' })
+    await dismissDayPicker(user)
     const list = await findWeekList()
     expect(jobNumbersOn(MONDAY).length).toBeGreaterThan(1)
 
@@ -356,7 +372,8 @@ describe('My week mode', () => {
   })
 
   it('Employee absent on a day: the Thursday row shows the absence and no "Not scheduled"', async () => {
-    renderSchedulePage('/', { identity: MARIA_ID, mode: 'mine' })
+    const { user } = renderSchedulePage('/', { identity: MARIA_ID, mode: 'mine' })
+    await dismissDayPicker(user)
     const thursday = dayRow(await findWeekList(), dayName(THURSDAY))
     expect(thursday).toHaveAccessibleName(`${dayName(THURSDAY)}: 1 absent`)
     expect(within(thursday).getByText('1 off')).toBeInTheDocument()
@@ -365,6 +382,7 @@ describe('My week mode', () => {
 
   it('Employee absent on a day: the Thursday day view shows the absence type and comment, no "Not scheduled"', async () => {
     const { user } = renderSchedulePage('/', { identity: MARIA_ID, mode: 'mine' })
+    await dismissDayPicker(user)
     await user.click(dayRow(await findWeekList(), dayName(THURSDAY)))
     const agenda = screen.getByRole('region', { name: /Thursday/ })
     const absences = within(agenda).getByRole('list', { name: 'Absent (1)' })
@@ -377,6 +395,7 @@ describe('My week mode', () => {
 
   it('Unscheduled day: Friday shows "Not scheduled" (phone row and day view)', async () => {
     const { user } = renderSchedulePage('/', { identity: MARIA_ID, mode: 'mine' })
+    await dismissDayPicker(user)
     const list = await findWeekList()
     const friday = dayRow(list, dayName(FRIDAY))
     expect(friday).toHaveAccessibleName(`${dayName(FRIDAY)}: Not scheduled`)
@@ -404,6 +423,7 @@ describe('My week mode', () => {
 describe('Switch between My week and Everyone', () => {
   it('Default mode after choosing an employee: the switch shows "Everyone", the full schedule stays (phone)', async () => {
     const { user } = renderSchedulePage('/', { identity: null })
+    await dismissDayPicker(user)
     const before = await findWeekList()
     expect(rowJobCount(dayRow(before, dayName(MONDAY)))).toBe(jobNumbersOn(MONDAY).length)
     await openIdentityMenu(user, 'Not set')
@@ -445,6 +465,7 @@ describe('Switch between My week and Everyone', () => {
 
   it('Switching to My week, then to Everyone: each shows its schedule and the mode is stored as sq.mode.v2', async () => {
     const { user } = renderSchedulePage('/', { identity: MARIA_ID })
+    await dismissDayPicker(user)
     let list = await findWeekList()
     expect(modeRadio('Everyone')).toHaveAttribute('aria-checked', 'true')
     expect(rowJobCount(dayRow(list, dayName(MONDAY)))).toBe(jobNumbersOn(MONDAY).length)
@@ -472,7 +493,8 @@ describe('Switch between My week and Everyone', () => {
   })
 
   it('Mode remembered: sq.mode.v2 = "mine" -> the application opens in "My week"', async () => {
-    renderSchedulePage('/', { identity: MARIA_ID, mode: 'mine' })
+    const { user } = renderSchedulePage('/', { identity: MARIA_ID, mode: 'mine' })
+    await dismissDayPicker(user)
     const list = await findWeekList()
     expect(modeRadio('My week')).toHaveAttribute('aria-checked', 'true')
     expect(modeRadio('Everyone')).toHaveAttribute('aria-checked', 'false')
@@ -482,18 +504,21 @@ describe('Switch between My week and Everyone', () => {
 
   it('Mode remembered: after selecting "My week", reopening the application opens in "My week"', async () => {
     const { user, unmount } = renderSchedulePage('/', { identity: MARIA_ID })
+    await dismissDayPicker(user)
     await findWeekList()
     await user.click(modeRadio('My week'))
     unmount()
 
-    renderSchedulePage('/', { identity: null })
+    const later = renderSchedulePage('/', { identity: null })
+    await later.dismissDayPicker()
     const list = await findWeekList()
     expect(modeRadio('My week')).toHaveAttribute('aria-checked', 'true')
     expect(rowJobCount(dayRow(list, dayName(MONDAY)))).toBe(1)
   })
 
   it('Mode remembered: last used "Everyone" -> the application opens in "Everyone"', async () => {
-    renderSchedulePage('/', { identity: MARIA_ID, mode: 'everyone' })
+    const { user } = renderSchedulePage('/', { identity: MARIA_ID, mode: 'everyone' })
+    await dismissDayPicker(user)
     const list = await findWeekList()
     expect(modeRadio('Everyone')).toHaveAttribute('aria-checked', 'true')
     expect(modeRadio('My week')).toHaveAttribute('aria-checked', 'false')
@@ -502,14 +527,16 @@ describe('Switch between My week and Everyone', () => {
 
   it('a "mine" left under the legacy key sq.mode after startup is not read', async () => {
     localStorage.setItem(LEGACY_MODE_KEY, 'mine')
-    renderSchedulePage('/', { identity: MARIA_ID })
+    const { user } = renderSchedulePage('/', { identity: MARIA_ID })
+    await dismissDayPicker(user)
     const list = await findWeekList()
     expect(modeRadio('Everyone')).toHaveAttribute('aria-checked', 'true')
     expect(rowJobCount(dayRow(list, dayName(MONDAY)))).toBe(jobNumbersOn(MONDAY).length)
   })
 
   it('the switch is not offered without a chosen employee', async () => {
-    renderSchedulePage('/', { identity: 'skipped', mode: 'mine' })
+    const { user } = renderSchedulePage('/', { identity: 'skipped', mode: 'mine' })
+    await dismissDayPicker(user)
     const list = await findWeekList()
     expect(screen.queryByRole('radiogroup', { name: 'Schedule mode' })).not.toBeInTheDocument()
     // A stored "mine" without an employee is still Everyone.
@@ -523,6 +550,7 @@ describe('Highlight the chosen employee', () => {
 
   it('Highlight in Everyone mode: the chosen employee is marked "(you)" in the job detail crew', async () => {
     const { user } = renderSchedulePage('/', { identity: MARIA_ID, mode: 'everyone' })
+    await dismissDayPicker(user)
     await user.click(dayRow(await findWeekList(), dayName(MONDAY)))
     await user.click(jobCard(screen.getByRole('region', { name: /Monday/ }), jobNumberOf(JOB_2402_ID)))
 

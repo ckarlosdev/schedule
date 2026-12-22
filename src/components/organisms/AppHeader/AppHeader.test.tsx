@@ -14,7 +14,8 @@ const employees = [
   makeEmployee({ employeesId: 12, firstName: 'Ann', lastName: 'Smith', status: 'Terminated' }),
 ]
 
-function renderHeader(props: Partial<AppHeaderProps> = {}) {
+/** Renders the header; `rerender` re-renders it with other props and the same callbacks. */
+function renderHeaderView(props: Partial<AppHeaderProps> = {}) {
   const handlers = {
     onPreviousWeek: vi.fn(),
     onNextWeek: vi.fn(),
@@ -26,7 +27,7 @@ function renderHeader(props: Partial<AppHeaderProps> = {}) {
     onClearFilter: vi.fn(),
   }
   const user = userEvent.setup()
-  render(
+  const element = (next: Partial<AppHeaderProps>) => (
     <AppHeader
       rangeLabel="Dec 6 – 12, 2026"
       jobs={jobs}
@@ -35,9 +36,15 @@ function renderHeader(props: Partial<AppHeaderProps> = {}) {
       mode="mine"
       filterLabel={null}
       {...handlers}
-      {...props}
-    />,
+      {...next}
+    />
   )
+  const view = render(element(props))
+  return { user, handlers, rerender: (next: Partial<AppHeaderProps>) => view.rerender(element(next)) }
+}
+
+function renderHeader(props: Partial<AppHeaderProps> = {}) {
+  const { user, handlers } = renderHeaderView(props)
   return { user, ...handlers }
 }
 
@@ -104,7 +111,7 @@ describe('AppHeader', () => {
   // schedule-browsing delta "Phone day view" / "Week navigation" (design.md Decision 3).
   describe('day navigator (dayNav)', () => {
     function dayNavHandlers() {
-      return { onBack: vi.fn(), onPrevious: vi.fn(), onNext: vi.fn() }
+      return { onBack: vi.fn(), onPrevious: vi.fn(), onNext: vi.fn(), onPickDay: vi.fn() }
     }
 
     it.each([
@@ -129,6 +136,10 @@ describe('AppHeader', () => {
       expect(within(nav).getByRole('button', { name: 'Previous day' })).toBeInTheDocument()
       expect(within(nav).getByRole('button', { name: 'Next day' })).toBeInTheDocument()
       expect(within(nav).getByText('Mon, Dec 21')).toHaveAttribute('aria-live', 'polite')
+      // The date opens the day picker (change phone-start-day-picker, design.md Decision 6).
+      const date = within(nav).getByRole('button', { name: 'Choose a day, Mon, Dec 21' })
+      expect(date).toHaveAttribute('aria-haspopup', 'dialog')
+      expect(date).toContainElement(within(nav).getByText('Mon, Dec 21'))
 
       expect(screen.queryByRole('navigation', { name: 'Week navigation' })).not.toBeInTheDocument()
       expect(screen.queryByText('Dec 6 – 12, 2026')).not.toBeInTheDocument()
@@ -156,6 +167,7 @@ describe('AppHeader', () => {
     it.each([
       ['Back to week view', 'onBack'],
       ['Previous day', 'onPrevious'],
+      ['Choose a day, Mon, Dec 21', 'onPickDay'],
       ['Next day', 'onNext'],
     ] as const)('"%s" calls only dayNav.%s (no header callback)', async (name, handler) => {
       const day = dayNavHandlers()
@@ -166,6 +178,17 @@ describe('AppHeader', () => {
         if (key !== handler) expect(fn, key).not.toHaveBeenCalled()
       }
       expectOnlyCalled(handlers, '')
+    })
+
+    it('a new label renames the date button and the live region announces it', () => {
+      const day = dayNavHandlers()
+      const { rerender } = renderHeaderView({ dayNav: { label: 'Mon, Dec 21', ...day } })
+      const region = within(screen.getByRole('navigation', { name: 'Day navigation' })).getByText('Mon, Dec 21')
+      rerender({ dayNav: { label: 'Tue, Dec 22', ...day } })
+      const nav = screen.getByRole('navigation', { name: 'Day navigation' })
+      expect(within(nav).getByRole('button', { name: 'Choose a day, Tue, Dec 22' })).toBeInTheDocument()
+      expect(within(nav).getByText('Tue, Dec 22')).toBe(region)
+      expect(region).toHaveAttribute('aria-live', 'polite')
     })
   })
 

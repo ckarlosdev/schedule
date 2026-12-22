@@ -769,14 +769,19 @@ export function AppHeaderDemo() {
   // The open day when "Day open" is checked (the page passes dayNav only on phones with a day open).
   const [openDay, setOpenDay] = useState<IsoDate | null>(null)
   const [lastAction, setLastAction] = useState('none')
+  // The header date opens the day picker, as on the page (change phone-start-day-picker).
+  const [pickerOpen, setPickerOpen] = useState(false)
+
+  /** Like the page: the displayed week follows the open day. */
+  const showDay = (next: IsoDate, action: string) => {
+    setOpenDay(next)
+    setWeekStart(weekStartOf(next))
+    setLastAction(action)
+  }
 
   const stepDay = (delta: number, action: string) => {
     if (openDay === null) return
-    const next = addDays(openDay, delta)
-    setOpenDay(next)
-    // Like the page: the displayed week follows the open day.
-    setWeekStart(weekStartOf(next))
-    setLastAction(action)
+    showDay(addDays(openDay, delta), action)
   }
 
   const dayNav =
@@ -790,6 +795,10 @@ export function AppHeaderDemo() {
           },
           onPrevious: () => stepDay(-1, 'previous day'),
           onNext: () => stepDay(1, 'next day'),
+          onPickDay: () => {
+            setPickerOpen(true)
+            setLastAction('pick day (picker open)')
+          },
         }
 
   return (
@@ -861,6 +870,19 @@ export function AppHeaderDemo() {
           />
         </div>
       </div>
+      <DayPicker
+        open={pickerOpen}
+        onOpenChange={(next) => {
+          setPickerOpen(next)
+          if (!next) setLastAction('day picker dismissed')
+        }}
+        today={TODAY}
+        initialDate={openDay}
+        onSelect={(date) => {
+          setPickerOpen(false)
+          showDay(date, `picked ${date}`)
+        }}
+      />
     </>
   )
 }

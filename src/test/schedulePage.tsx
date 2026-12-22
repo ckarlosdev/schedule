@@ -1,10 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
 import type { HttpHandler } from 'msw'
 import { setupServer } from 'msw/node'
 import { Route, Routes, UNSAFE_createMemoryHistory, unstable_HistoryRouter as HistoryRouter } from 'react-router'
-import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, expect, vi } from 'vitest'
 import { addDays, type IsoDate } from '../lib/dates'
 import { createFixture } from '../mocks/fixture'
 import { createHandlers } from '../mocks/handlers'
@@ -192,12 +192,39 @@ export function renderSchedulePage(url = '/', options: RenderOptions = {}) {
     params: () => new URLSearchParams(history.location.search),
     /** Browser Back. */
     back: () => act(() => history.go(-1)),
+    /** Closes the load-time day picker with its close button (see `dismissDayPicker`). */
+    dismissDayPicker: () => dismissDayPicker(user),
   }
 }
 
 // ---------------------------------------------------------------------------------------------
 // Queries
 // ---------------------------------------------------------------------------------------------
+
+/** The title of the phone day picker (change phone-start-day-picker). */
+export const DAY_PICKER_NAME = 'Choose a day'
+
+/** Waits for the "Choose a day" modal. */
+export function findDayPicker() {
+  return screen.findByRole('dialog', { name: DAY_PICKER_NAME })
+}
+
+/** The "Choose a day" modal, or null when it is not open. */
+export function queryDayPicker() {
+  return screen.queryByRole('dialog', { name: DAY_PICKER_NAME })
+}
+
+/**
+ * On a phone, a load with no `day` and no `entry` in the URL opens the "Choose a day" modal over
+ * the week overview (schedule-browsing "Day picker on phones"), and the modal hides the page from
+ * assistive technology. Tests about the week overview dismiss it first, as a user would, with its
+ * close button ("Dismissing the picker": the URL is unchanged). Fails when no picker opens.
+ */
+export async function dismissDayPicker(user: UserEvent): Promise<void> {
+  const picker = await findDayPicker()
+  await user.click(within(picker).getByRole('button', { name: 'Close' }))
+  await waitFor(() => expect(queryDayPicker()).not.toBeInTheDocument())
+}
 
 /** Waits for the phone week overview. */
 export function findWeekList() {

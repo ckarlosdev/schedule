@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { addDays, formatWeekRange, formatWeekdayMonthDay, todayIso, weekStartOf } from '../src/lib/dates'
 import { createFixture } from '../src/mocks/fixture'
+import { dismissDayPicker } from './dayPicker'
 
 /**
  * Happy paths of groups 10 and 11 (tasks.md 10.6 and 11.4), against the dev server in mock mode (MSW fixture,
@@ -31,8 +32,10 @@ function dayRow(page: Page, dayName: string) {
 test.describe('mobile', { tag: '@mobile' }, () => {
   test('pick an employee from the identity menu -> My week -> open a day -> open a job -> crew -> Back closes it', async ({ page }) => {
     await page.goto('/')
+    // The day picker opens on load (change phone-start-day-picker): dismiss it for the week overview.
+    await dismissDayPicker(page)
 
-    // No picker on load (change quieter-start-and-day-nav): it opens from the identity menu.
+    // No identity picker on load (change quieter-start-and-day-nav): it opens from the identity menu.
     await expect(page.getByRole('list', { name: 'Days of the week' })).toBeVisible()
     await page.getByRole('button', { name: 'Identity: Not set' }).click()
     await page.getByRole('button', { name: 'Change' }).click()
@@ -93,9 +96,10 @@ test.describe('desktop', { tag: '@desktop' }, () => {
 })
 
 test.describe('search', () => {
-  test('search a job number -> select it -> the filter chip shows -> clear it', async ({ page }) => {
+  test('search a job number -> select it -> the filter chip shows -> clear it', async ({ page, isMobile }) => {
     await skipIdentity(page)
     await page.goto('/')
+    if (isMobile) await dismissDayPicker(page)
 
     await page.getByRole('combobox', { name: 'Search job or employee' }).fill('2402')
     await page.getByRole('listbox', { name: 'Suggestions' }).getByRole('option', { name: /#2402/ }).click()

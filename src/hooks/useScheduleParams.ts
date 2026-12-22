@@ -39,6 +39,12 @@ function isPositiveInteger(value: number): boolean {
 export interface ScheduleParamsState extends ScheduleParams {
   /** Push: opens a day; the week becomes that day's week (the entry is kept only in the same week). */
   openDay: (date: IsoDate) => void
+  /**
+   * Like `openDay`, but when no day is open and the date is in another week, the current entry is
+   * first replaced with that week's overview, so Back shows the overview of the day's own week
+   * (change phone-start-day-picker, the load-time day picker). With a day open it is `openDay`.
+   */
+  openDayInItsWeek: (date: IsoDate) => void
   /** Push: opens a schedule entry (`jobSchedulesId`). */
   openEntry: (id: number) => void
   /** Closes the entry: Back when it was opened in this session, otherwise a replace. */
@@ -157,6 +163,24 @@ export function useScheduleParams(): ScheduleParamsState {
     [go],
   )
 
+  const openDayInItsWeek = useCallback(
+    (date: IsoDate) => {
+      const day = parseIsoDate(date)
+      if (!day) {
+        return
+      }
+      const current = latest.current.params
+      const week = weekStartOf(day)
+      if (current.day === null && week !== current.week) {
+        // Two navigations in a row: the replace updates `latest` optimistically, so the push
+        // below records that week's overview as its parent and Back returns to it.
+        go({ ...current, week, day: null, entry: null }, 'replace')
+      }
+      openDay(day)
+    },
+    [go, openDay],
+  )
+
   const openEntry = useCallback(
     (id: number) => {
       if (isPositiveInteger(id)) {
@@ -224,6 +248,7 @@ export function useScheduleParams(): ScheduleParamsState {
     () => ({
       ...params,
       openDay,
+      openDayInItsWeek,
       openEntry,
       closeEntry,
       closeDay,
@@ -233,6 +258,18 @@ export function useScheduleParams(): ScheduleParamsState {
       setSearchFilter,
       clearSearchFilter,
     }),
-    [params, openDay, openEntry, closeEntry, closeDay, stepWeek, goToToday, stepDay, setSearchFilter, clearSearchFilter],
+    [
+      params,
+      openDay,
+      openDayInItsWeek,
+      openEntry,
+      closeEntry,
+      closeDay,
+      stepWeek,
+      goToToday,
+      stepDay,
+      setSearchFilter,
+      clearSearchFilter,
+    ],
   )
 }

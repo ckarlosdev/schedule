@@ -33,6 +33,7 @@ const ICON_NAMES: IconName[] = [
   'calendar',
   'chevron-left',
   'chevron-right',
+  'chevron-down',
   'close',
   'user',
   'inbox',
