@@ -14,6 +14,11 @@ function setup(props: Partial<DayColumnProps> = {}) {
   return { onSelectEntry, user: userEvent.setup() }
 }
 
+/** Whether `second` comes after `first` in the document. */
+function follows(first: Node, second: Node): boolean {
+  return Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING)
+}
+
 describe('DayColumn', () => {
   it('is a region named by its date', () => {
     setup()
@@ -38,19 +43,22 @@ describe('DayColumn', () => {
     expect(screen.queryByText('Today')).not.toBeInTheDocument()
   })
 
-  // Desktop overview: jobs with number, name, start time and every crew name, then absences.
-  it('lists full job cards with every crew name, followed by the absences', () => {
+  // Desktop overview: absences, then jobs with number, name, start time, crew count and every crew name.
+  it('Desktop overview: lists the absences, then full job cards with the crew count and every crew name', () => {
     setup()
     const column = screen.getByRole('region', { name: 'Monday, November 30' })
     const jobList = within(column).getByRole('list', { name: 'Jobs' })
     // The card buttons, named from the job number; a card with a comment also has "Show comment".
     const jobs = within(jobList).getAllByRole('button', { name: /^#/ })
     expect(jobs).toHaveLength(2)
-    // jsdom has no CSS, so the block-level parts are not space-separated in its name computation.
-    expect(jobs[0]).toHaveAccessibleName(/^#2402\s*8:30 AM\s*Henderson Remodel$/)
+    // jsdom has no CSS, so the block-level parts are not space-separated in its name computation
+    // (and it trims the space that starts the count's hidden unit).
+    expect(jobs[0]).toHaveAccessibleName(/^#2402\s*8:30 AM\s*5\s*employees\s*Henderson Remodel$/)
+    expect(jobs[1]).toHaveAccessibleName(/^#2415\s*1:00 PM\s*2\s*employees\s*Lakeside Deck$/)
     expect(within(jobs[0]!).getByText('#2402')).toBeInTheDocument()
     expect(within(jobs[0]!).getByText('Henderson Remodel')).toBeInTheDocument()
     expect(within(jobs[0]!).getByText('8:30 AM')).toBeInTheDocument()
+    expect(within(jobs[0]!).getByText('5')).toHaveTextContent(/^5 employees$/)
     // The full card lists the crew after its button, inside the same job item.
     const firstJob = jobs[0]!.closest('li')!
     for (const member of JOB_2402.crew) {
@@ -62,7 +70,47 @@ describe('DayColumn', () => {
     expect(within(absences).getByText('Hank Lee')).toBeInTheDocument()
     expect(within(absences).getByText('Vacation')).toBeInTheDocument()
     expect(within(absences).getByText('Back on Thursday')).toBeInTheDocument()
-    expect(jobs[1]!.compareDocumentPosition(absences) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // Absences come first (change absences-first-and-crew-count): the list precedes the first job.
+    expect(follows(absences, jobList)).toBe(true)
+    expect(follows(absences, jobs[0]!)).toBe(true)
+  })
+
+  // schedule-browsing "Tablet and desktop week grid" (change absences-first-and-crew-count, design.md Decision 2).
+  describe('Absences before jobs in a column', () => {
+    it('Monday shows its absences right under the date, before the first job', () => {
+      setup()
+      const column = screen.getByRole('region', { name: 'Monday, November 30' })
+      const date = within(column).getByText('MON')
+      const heading = within(column).getByRole('heading', { name: 'Absent (2)' })
+      const absences = within(column).getByRole('list', { name: 'Absent (2)' })
+      const firstJob = within(within(column).getByRole('list', { name: 'Jobs' })).getAllByRole('button', {
+        name: /^#/,
+      })[0]!
+      // Order on the page: the date, the "Absent (2)" heading and its list, then the first job.
+      expect(follows(date, heading)).toBe(true)
+      expect(follows(heading, absences)).toBe(true)
+      expect(follows(absences, firstJob)).toBe(true)
+      // Right under the date: nothing (no job, no empty message) sits between the date head and them.
+      const head = column.firstElementChild!
+      expect(head).toContainElement(date)
+      expect(head.nextElementSibling).toContainElement(absences)
+      expect(head.nextElementSibling).not.toContainElement(firstJob)
+    })
+
+    it('a day with absences and no jobs shows them under the date, followed by the empty message', () => {
+      setup({ day: makeDay('2026-12-03', [], MONDAY_ABSENCES.slice(0, 1)) })
+      const column = screen.getByRole('region', { name: 'Thursday, December 3' })
+      const absences = within(column).getByRole('list', { name: 'Absent (1)' })
+      expect(follows(within(column).getByText('THU'), absences)).toBe(true)
+      expect(follows(absences, within(column).getByText('No jobs'))).toBe(true)
+    })
+
+    it('the chosen employee\'s absence is highlighted in the block before the jobs', () => {
+      setup({ highlightEmployeeId: 8 })
+      const absences = screen.getByRole('list', { name: 'Absent (2)' })
+      expect(within(absences).getByText('Hank Lee')).toHaveTextContent(/^Hank Lee \(you\)$/)
+      expect(follows(absences, screen.getByRole('list', { name: 'Jobs' }))).toBe(true)
+    })
   })
 
   it('shows "No jobs" for an empty day, and no absence list', () => {

@@ -47,6 +47,11 @@ function cards(): HTMLElement[] {
   return jobItems().map((item) => within(item).getByRole('button', { name: /^#/ }))
 }
 
+/** Whether `second` comes after `first` in the document. */
+function follows(first: Node, second: Node): boolean {
+  return Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING)
+}
+
 /** The "All names" switch, if shown. */
 function crewSwitch(): HTMLElement | null {
   return screen.queryByRole('switch', { name: 'All names' })
@@ -209,6 +214,92 @@ describe('DayAgenda', () => {
     it('shows no absence list on a day without absences', () => {
       setup({ day: makeDay('2026-12-01', [JOB_2402]) })
       expect(screen.queryByRole('list', { name: /^Absent/ })).not.toBeInTheDocument()
+    })
+
+    // Change absences-first-and-crew-count, design.md Decision 1.
+    it.each(['all', 'summary'] as const)(
+      'the absences are listed right after the summary line, before the first job (crewView "%s")',
+      (crewView) => {
+        setup({ crewView, onCrewViewChange: vi.fn() })
+        const heading = screen.getByRole('heading', { level: 2 })
+        const control = crewSwitch()!
+        const absencesHeading = screen.getByRole('heading', { level: 3, name: 'Absent (2)' })
+        const absences = screen.getByRole('list', { name: 'Absent (2)' })
+        const jobList = screen.getByRole('list', { name: 'Jobs' })
+        const [firstCard] = cards()
+
+        // Order: the summary line (heading and switch), "Absent (2)" and its list, then the jobs.
+        expect(follows(heading, control)).toBe(true)
+        expect(follows(control, absencesHeading)).toBe(true)
+        expect(follows(absencesHeading, absences)).toBe(true)
+        expect(follows(absences, jobList)).toBe(true)
+        expect(follows(absences, firstCard!)).toBe(true)
+        // Right after the summary line: the block that follows the summary row holds the absences.
+        const summaryRow = heading.parentElement!
+        expect(summaryRow).toContainElement(control)
+        expect(summaryRow.nextElementSibling).toContainElement(absences)
+        expect(summaryRow.nextElementSibling).not.toContainElement(jobList)
+      },
+    )
+
+    it('Day with absences and no jobs: the absences come right after the summary line, then "No jobs"', () => {
+      setup({ day: makeDay('2026-12-03', [], MONDAY_ABSENCES), today: '2026-12-02' })
+      const heading = screen.getByRole('heading', { level: 2 })
+      expect(heading).toHaveAccessibleName('Thursday, December 3, 2026 0 jobs')
+      const absences = screen.getByRole('list', { name: 'Absent (2)' })
+      const empty = screen.getByText('No jobs')
+      expect(follows(heading, absences)).toBe(true)
+      expect(follows(absences, empty)).toBe(true)
+      expect(heading.parentElement!.nextElementSibling).toContainElement(absences)
+      expect(screen.queryByRole('list', { name: 'Jobs' })).not.toBeInTheDocument()
+    })
+
+    it('Day with absences and no jobs: in "My week" (hideEmptyWithAbsences) the absences stand alone after the summary line', () => {
+      setup({
+        day: makeDay('2026-12-03', [], MONDAY_ABSENCES.slice(0, 1)),
+        emptyMessage: 'Not scheduled',
+        hideEmptyWithAbsences: true,
+      })
+      const heading = screen.getByRole('heading', { level: 2 })
+      const absences = screen.getByRole('list', { name: 'Absent (1)' })
+      expect(heading.parentElement!.nextElementSibling).toContainElement(absences)
+      expect(screen.queryByText('Not scheduled')).not.toBeInTheDocument()
+      expect(screen.queryByRole('list', { name: 'Jobs' })).not.toBeInTheDocument()
+    })
+  })
+
+  // schedule-browsing "Crew count on job cards": "Count in both crew views".
+  describe('Crew count on job cards', () => {
+    it.each(['all', 'summary'] as const)('Count in both crew views: each card shows its crew count (crewView "%s")', (crewView) => {
+      setup({ crewView, onCrewViewChange: vi.fn() })
+      const [first, second] = cards()
+      // jsdom trims the space that starts the count's hidden unit, hence \s*.
+      expect(first).toHaveAccessibleName(/^#2402\s*8:30 AM\s*5\s*employees\s*Henderson Remodel/)
+      expect(second).toHaveAccessibleName(/^#2415\s*1:00 PM\s*2\s*employees\s*Lakeside Deck/)
+      expect(within(first!).getByText('5')).toHaveTextContent(/^5 employees$/)
+      expect(within(second!).getByText('2')).toHaveTextContent(/^2 employees$/)
+    })
+
+    it('Count in both crew views: turning the switch over keeps the count on the cards', () => {
+      const props = { onCrewViewChange: vi.fn() }
+      const { rerender } = render(
+        <DayAgenda day={MONDAY} today={TODAY} onSelectEntry={vi.fn()} onPrevious={vi.fn()} onNext={vi.fn()} {...props} crewView="all" />,
+      )
+      expect(within(cards()[0]!).getByText('5')).toHaveTextContent(/^5 employees$/)
+      rerender(
+        <DayAgenda day={MONDAY} today={TODAY} onSelectEntry={vi.fn()} onPrevious={vi.fn()} onNext={vi.fn()} {...props} crewView="summary" />,
+      )
+      expect(within(cards()[0]!).getByText('5')).toHaveTextContent(/^5 employees$/)
+      expect(within(cards()[0]!).getByText('+2')).toBeInTheDocument()
+    })
+
+    it('Job with one crew member / Job without crew: "1 employee" and "0 employees" on the day view', () => {
+      const one = makeEntry({ id: 301, number: '2501', name: 'Solo Job', crew: JOB_2402.crew.slice(0, 1) })
+      const none = makeEntry({ id: 302, number: '2502', name: 'Empty Job', crew: [] })
+      setup({ day: makeDay('2026-11-30', [one, none]) })
+      const [first, second] = cards()
+      expect(within(first!).getByText('1')).toHaveTextContent(/^1 employee$/)
+      expect(within(second!).getByText('0')).toHaveTextContent(/^0 employees$/)
     })
   })
 

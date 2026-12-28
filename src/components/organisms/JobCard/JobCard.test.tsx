@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { BIG_CREW, JOB_2402, crew, makeEntry } from '../../../test/scheduleData'
+import { Icon } from '../../atoms/Icon'
 import { JobCard, type JobCardVariant } from './JobCard'
 
 const VARIANTS: JobCardVariant[] = ['compact', 'expanded', 'full']
@@ -132,11 +133,83 @@ describe('JobCard', () => {
     })
   })
 
+  // schedule-browsing "Crew count on job cards" (change absences-first-and-crew-count, design.md
+  // Decision 3), on the phone day view ("All names" off: compact; on: expanded) and in the grid (full).
+  describe.each(VARIANTS)('%s variant: Crew count on job cards', (variant) => {
+    /** The `users` icon's markup, to recognize the people icon by its drawing. */
+    function usersSvg(): string {
+      const { container, unmount } = render(<Icon name="users" />)
+      const markup = container.querySelector('svg')!.innerHTML
+      unmount()
+      return markup
+    }
+
+    function follows(first: Node, second: Node): boolean {
+      return Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING)
+    }
+
+    it.each([
+      ['Job with several crew members', '5', 'employees', JOB_2402],
+      ['Job with one crew member', '1', 'employee', { ...JOB_2402, crew: BIG_CREW.slice(0, 1) }],
+      ['Job without crew', '0', 'employees', { ...JOB_2402, crew: [] }],
+    ])('%s: the card shows a people icon and "%s" next to the start time, read as "N %s"', (_, count, noun, entry) => {
+      const users = usersSvg()
+      render(<JobCard entry={entry} variant={variant} />)
+      const button = cardButton()
+
+      // The visible number: the count's own text, inside the card button.
+      const shown = within(button).getByText(count)
+      // The unit is for assistive technology only (sr-only is the behavior).
+      const unit = within(shown).getByText(noun)
+      expect(unit).toHaveClass('sr-only')
+      expect(shown.textContent).toBe(`${count} ${noun}`)
+
+      // The people icon, decorative, sits in front of the number.
+      const icon = shown.querySelector('svg')!
+      expect(icon.innerHTML).toBe(users)
+      expect(icon).toHaveAttribute('aria-hidden', 'true')
+      expect(shown.firstElementChild).toBe(icon)
+
+      // Next to the start time: in the same group, right after it, and before the job name.
+      const time = within(button).getByText('8:30 AM')
+      expect(shown.parentElement).toBe(time.parentElement)
+      expect(time.nextElementSibling).toBe(shown)
+      expect(follows(shown, within(button).getByText('Henderson Remodel'))).toBe(true)
+
+      // Assistive technology reads the count right after the start time. jsdom trims the space that
+      // starts the hidden unit ("5employees"); the E2E test checks the browser's "5 employees".
+      expect(button).toHaveAccessibleName(new RegExp(`^#2402\\s*8:30 AM\\s*${count}\\s*${noun}\\s*Henderson Remodel`))
+    })
+
+    it('Job with one crew member: read as "1 employee", never "1 employees"', () => {
+      render(<JobCard entry={{ ...JOB_2402, crew: BIG_CREW.slice(1, 2) }} variant={variant} />)
+      expect(cardButton()).toHaveAccessibleName(/8:30 AM\s*1\s*employee\s*Henderson Remodel/)
+      expect(cardButton()).not.toHaveAccessibleName(/employees/)
+    })
+
+    it('counts the whole crew, including members hidden behind "+N" or not in the catalog', () => {
+      const entry = { ...JOB_2402, crew: [...BIG_CREW, crew(12, 'Employee #12', { title: null })] }
+      render(<JobCard entry={entry} variant={variant} />)
+      expect(within(cardButton()).getByText('6')).toHaveTextContent(/^6 employees$/)
+      expect(cardButton()).toHaveAccessibleName(/8:30 AM\s*6\s*employees\s*Henderson Remodel/)
+    })
+
+    it('keeps the count with a comment: the comment icon is not part of it', () => {
+      render(<JobCard entry={COMMENT_JOB} variant={variant} />)
+      const shown = within(cardButton()).getByText('5')
+      expect(shown).toHaveTextContent(/^5 employees$/)
+      expect(commentButton()).not.toBeNull()
+      expect(shown).not.toContainElement(commentButton())
+    })
+  })
+
   describe('compact structure (phone day view)', () => {
-    it('keeps the number, start time, name and crew summary inside the card button', () => {
+    it('keeps the number, start time, crew count, name and crew summary inside the card button', () => {
       render(<JobCard entry={COMMENT_JOB} variant="compact" />)
       const button = cardButton()
-      expect(button).toHaveTextContent(/^#2402\s*8:30 AM\s*Henderson Remodel\s*Austin B\., Ben T\., Cara M\./)
+      expect(button).toHaveTextContent(
+        /^#2402\s*8:30 AM\s*5 employees\s*Henderson Remodel\s*Austin B\., Ben T\., Cara M\./,
+      )
       expect(within(button).getByText('+2')).toBeInTheDocument()
       // The summary is plain text: the compact card has no list.
       expect(screen.queryByRole('list')).not.toBeInTheDocument()
@@ -347,8 +420,11 @@ describe('JobCard', () => {
 
   // schedule-browsing "Crew view on the phone day view", "All names" on (design.md Decisions 2 and 3).
   describe('expanded variant (phone day view, "All names" on)', () => {
-    /** jsdom name of the card button: its own content only (see the full variant's note on spaces). */
-    const BUTTON_NAME = /^#2402\s*8:30 AM\s*Henderson Remodel$/
+    /**
+     * jsdom name of the card button: its own content only, number, start time, crew count and name
+     * (see the full variant's note on spaces).
+     */
+    const BUTTON_NAME = /^#2402\s*8:30 AM\s*5\s*employees\s*Henderson Remodel$/
     const MAPS_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(JOB_2402.address)}`
 
     /** The card container: the button's parent, which also holds the address row and the crew. */
@@ -366,7 +442,7 @@ describe('JobCard', () => {
       return Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING)
     }
 
-    it('names the card button by its own content (number, start time, name), without address or crew', () => {
+    it('names the card button by its own content (number, start time, crew count, name), without address or crew', () => {
       render(<JobCard entry={JOB_2402} variant="expanded" />)
       const button = screen.getByRole('button', { name: BUTTON_NAME })
       expect(button).not.toHaveAttribute('aria-label')
@@ -550,10 +626,10 @@ describe('JobCard', () => {
   describe('full variant (tablet/desktop grid column)', () => {
     /**
      * The button's name from its own content. jsdom loads no CSS, so the block-level parts are not
-     * separated by spaces in its name computation (a browser reads "#2402 8:30 AM Henderson
-     * Remodel"); the E2E deep-link test checks the browser's name.
+     * separated by spaces in its name computation (a browser reads "#2402 8:30 AM 5 employees
+     * Henderson Remodel"); the E2E deep-link test checks the browser's name.
      */
-    const FULL_NAME = /^#2402\s*8:30 AM\s*Henderson Remodel$/
+    const FULL_NAME = /^#2402\s*8:30 AM\s*5\s*employees\s*Henderson Remodel$/
 
     /** The card container: the button's parent, which also holds the crew list after the button. */
     function fullCard() {
@@ -562,7 +638,7 @@ describe('JobCard', () => {
       return card
     }
 
-    it('names the button by its own content (number, start time, name), without the crew', () => {
+    it('names the button by its own content (number, start time, crew count, name), without the crew', () => {
       render(<JobCard entry={JOB_2402} variant="full" />)
       const button = screen.getByRole('button', { name: FULL_NAME })
       expect(button).not.toHaveAttribute('aria-labelledby')

@@ -64,6 +64,7 @@ const SPECIAL = {
   longComment: ENTRIES.find((entry) => entry.comment.includes('\n')),
   emptyComment: ENTRIES.find((entry) => entry.comment.trim() === '' && entry.crew.length > 0 && !entry.isUnknownJob),
   noCrew: ENTRIES.find((entry) => entry.crew.length === 0),
+  oneCrew: ENTRIES.find((entry) => entry.crew.length === 1),
   emptyAddress: ENTRIES.find((entry) => entry.jobsId === FIXTURE_REFS.emptyAddressJobsId),
   unknownJob: ENTRIES.find((entry) => entry.isUnknownJob),
   unknownEmployee: ENTRIES.find((entry) => entry.crew.some((member) => member.id === UNKNOWN_EMPLOYEE_ID)),
@@ -87,10 +88,27 @@ const MARIA_IN_BIG_CREW: JobEntry | undefined =
       }
     : undefined
 
+/**
+ * Demo-only crew-count cases the fixture lacks (its one-member job has no comment, its crewless job
+ * has one): the same entries with the comment swapped. IDs offset far below the other demo entries.
+ */
+const ONE_CREW_WITH_COMMENT: JobEntry | undefined = SPECIAL.oneCrew && {
+  ...SPECIAL.oneCrew,
+  id: -100_000 - SPECIAL.oneCrew.id,
+  comment: 'Pick up the keys at the office first.',
+}
+const NO_CREW_NO_COMMENT: JobEntry | undefined = SPECIAL.noCrew && {
+  ...SPECIAL.noCrew,
+  id: -200_000 - SPECIAL.noCrew.id,
+  comment: '',
+}
+
 const SUNDAY = WEEK[0]
 const MONDAY = WEEK[1]
 const TODAY_DAY = WEEK.find((day) => day.date === TODAY)
 const MARIA_ABSENCE_DAY = WEEK.find((day) => day.absences.some((absence) => absence.employeeId === MARIA))
+/** This week's first published day with both jobs and absences (the fixture's Monday has two absences). */
+const JOBS_AND_ABSENCES_DAY = WEEK.find((day) => day.isPublished && day.jobs.length > 0 && day.absences.length > 0)
 
 /** Next week: partially published (its Thursday, Friday and Saturday are not, design.md Decision 4). */
 const NEXT_WEEK_START = addWeeks(THIS_WEEK, 1)
@@ -100,6 +118,10 @@ const MY_NEXT_WEEK = filterByEmployee(NEXT_WEEK, MARIA)
 const UNPUBLISHED_DATE: IsoDate = FIXTURE_REFS.unpublishedDates(TODAY)[0] ?? addDays(NEXT_WEEK_START, 4)
 const UNPUBLISHED_DAY = NEXT_WEEK.find((day) => day.date === UNPUBLISHED_DATE)
 const MY_UNPUBLISHED_DAY = MY_NEXT_WEEK.find((day) => day.date === UNPUBLISHED_DATE)
+/** The first published fixture day (previous week to next week) with absences and no jobs. */
+const ABSENCES_NO_JOBS_DAY = [...weekOf(addWeeks(THIS_WEEK, -1)), ...WEEK, ...NEXT_WEEK].find(
+  (day) => day.isPublished && day.jobs.length === 0 && day.absences.length > 0,
+)
 
 // ---------------------------------------------------------------------------------------------
 // Demo helpers
@@ -146,14 +168,20 @@ export function JobCardDemo() {
     SPECIAL.emptyComment,
     MARIA_IN_BIG_CREW,
     SPECIAL.bigCrew,
+    SPECIAL.oneCrew,
+    ONE_CREW_WITH_COMMENT,
     SPECIAL.noCrew,
+    NO_CREW_NO_COMMENT,
     SPECIAL.unknownJob,
   ].filter(isNewEntry)
   const expanded = [
     SPECIAL.mariaJob,
     SPECIAL.longComment,
     SPECIAL.emptyAddress,
+    SPECIAL.oneCrew,
+    ONE_CREW_WITH_COMMENT,
     SPECIAL.noCrew,
+    NO_CREW_NO_COMMENT,
     SPECIAL.bigCrew,
     SPECIAL.unknownJob,
   ].filter(isNewEntry)
@@ -162,18 +190,25 @@ export function JobCardDemo() {
     SPECIAL.longComment,
     SPECIAL.emptyComment,
     SPECIAL.bigCrew,
+    SPECIAL.oneCrew,
+    ONE_CREW_WITH_COMMENT,
     SPECIAL.noCrew,
+    NO_CREW_NO_COMMENT,
     SPECIAL.unknownJob,
     SPECIAL.unknownEmployee,
   ].filter(isNewEntry)
+  /** Narrow-column cases: several, one and no crew members, each with a comment. */
+  const narrow = [SPECIAL.mariaJob, SPECIAL.longComment, ONE_CREW_WITH_COMMENT, SPECIAL.noCrew].filter(isNewEntry)
   return (
     <>
       <Readout>
         last onSelect: {selected ?? 'none'} (the selected card gets the accent border). Highlighted employee: Maria
         Lopez. Cards with a comment show the red comment icon top right: it opens the comment, not the card. On
-        expanded cards the address opens Google Maps in a new tab without selecting the card.
+        expanded cards the address opens Google Maps in a new tab without selecting the card. Every card shows the
+        crew count (people icon and number) after the start time; screen readers hear "N employees" ("1 employee").
+        The 1-member job with a comment and the crewless job without one are demo-only copies of fixture jobs.
       </Readout>
-      <Variant label="variant=compact (phone day view, 360px): Maria's job (comment), long multi-line comment, no comment, big crew with Maria last (she moves first), big crew (+N), no crew, unknown job">
+      <Variant label="variant=compact (phone day view, 360px): Maria's job (comment), long multi-line comment, no comment, big crew with Maria last (she moves first), big crew (+N), 1 crew member (no comment, comment), no crew (comment, no comment), unknown job">
         <div className="flex w-full max-w-[360px] flex-col gap-2.5">
           {compact.map((entry) => (
             <JobCard
@@ -187,7 +222,7 @@ export function JobCardDemo() {
           ))}
         </div>
       </Variant>
-      <Variant label="variant=expanded (phone day view with All names on, 360px): Maria's job (comment, highlighted in place), long multi-line comment, no address (no address row), no crew, big crew, unknown job">
+      <Variant label="variant=expanded (phone day view with All names on, 360px): Maria's job (comment, highlighted in place), long multi-line comment, no address (no address row), 1 crew member (no comment, comment), no crew (comment, no comment), big crew, unknown job">
         <div className="flex w-full max-w-[360px] flex-col gap-2.5">
           {expanded.map((entry) => (
             <JobCard
@@ -201,7 +236,7 @@ export function JobCardDemo() {
           ))}
         </div>
       </Variant>
-      <Variant label="variant=full (grid column, 180px): Maria highlighted (comment), long multi-line comment, no comment, big crew, no crew, unknown job, unknown employee">
+      <Variant label="variant=full (grid column, 180px): Maria highlighted (comment), long multi-line comment, no comment, big crew, 1 crew member (no comment, comment), no crew (comment, no comment), unknown job, unknown employee">
         <div className="flex flex-wrap items-start gap-2">
           {full.map((entry) => (
             <div key={entry.id} className="w-[180px]">
@@ -216,21 +251,19 @@ export function JobCardDemo() {
           ))}
         </div>
       </Variant>
-      <Variant label="variant=full in a narrow column (130px, like the grid around 1024px) with a comment">
+      <Variant label="variant=full in a narrow column (130px, like the grid around 1024px) with a comment: several, 1 and no crew members; the count may wrap under the time, the time never splits">
         <div className="flex flex-wrap items-start gap-2">
-          {[SPECIAL.mariaJob, SPECIAL.longComment]
-            .filter(isNewEntry)
-            .map((entry) => (
-              <div key={entry.id} className="w-[130px]">
-                <JobCard
-                  entry={entry}
-                  variant="full"
-                  selected={entry.id === selected}
-                  highlightEmployeeId={MARIA}
-                  onSelect={setSelected}
-                />
-              </div>
-            ))}
+          {narrow.map((entry) => (
+            <div key={entry.id} className="w-[130px]">
+              <JobCard
+                entry={entry}
+                variant="full"
+                selected={entry.id === selected}
+                highlightEmployeeId={MARIA}
+                onSelect={setSelected}
+              />
+            </div>
+          ))}
         </div>
       </Variant>
     </>
@@ -446,6 +479,19 @@ export function DayAgendaDemo() {
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => setDate(TODAY)}>Today</Button>
         <Button onClick={() => setDate(THIS_WEEK)}>Empty day (Sunday)</Button>
+        {JOBS_AND_ABSENCES_DAY && (
+          <Button onClick={() => setDate(JOBS_AND_ABSENCES_DAY.date)}>
+            Jobs and absences ({formatWeekdayShort(JOBS_AND_ABSENCES_DAY.date)})
+          </Button>
+        )}
+        {ABSENCES_NO_JOBS_DAY && (
+          <Button onClick={() => setDate(ABSENCES_NO_JOBS_DAY.date)}>
+            Absences, no jobs ({formatWeekdayShortMonthDay(ABSENCES_NO_JOBS_DAY.date)})
+          </Button>
+        )}
+        {MARIA_ABSENCE_DAY && (
+          <Button onClick={() => setDate(MARIA_ABSENCE_DAY.date)}>Maria's day off (try My week)</Button>
+        )}
         {SPECIAL.mariaJob && (
           <Button onClick={() => setDate(SPECIAL.mariaJob?.date ?? TODAY)}>Maria's job day</Button>
         )}
@@ -461,6 +507,8 @@ export function DayAgendaDemo() {
             day={day}
             today={TODAY}
             emptyMessage={myWeek ? 'Not scheduled' : 'No jobs'}
+            // As the page does in "My week": an absent day shows its absences, not "Not scheduled".
+            hideEmptyWithAbsences={myWeek}
             highlightEmployeeId={MARIA}
             selectedEntryId={selected}
             onSelectEntry={(entryId) => {
@@ -497,6 +545,8 @@ export function DayColumnDemo() {
   const tuesday = WEEK[2]
   const variants: DayColumnVariant[] = [
     { label: 'today', day: TODAY_DAY, highlighted: false },
+    { label: 'jobs and absences (absences first)', day: JOBS_AND_ABSENCES_DAY, highlighted: false },
+    { label: 'absences, no jobs', day: ABSENCES_NO_JOBS_DAY, highlighted: false },
     { label: 'highlighted (selected day)', day: tuesday, highlighted: true },
     { label: 'empty Sunday', day: SUNDAY, highlighted: false },
     { label: 'Not scheduled', day: MY_WEEK[0], highlighted: false, emptyMessage: 'Not scheduled' },

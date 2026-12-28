@@ -13,10 +13,12 @@ export type JobCardVariant = 'compact' | 'expanded' | 'full'
 export interface JobCardProps {
   entry: JobEntry
   /**
-   * `compact` (phone day view, "All names" off): number, start time, name and a one-line crew summary.
-   * `expanded` (phone day view, "All names" on): number, start time, name, the address as a maps link
-   * and every crew member's full name and title, one per line.
-   * `full` (grid column): number, start time (on its own line), name and every crew member's full name.
+   * `compact` (phone day view, "All names" off): number, start time, crew count, name and a one-line
+   * crew summary.
+   * `expanded` (phone day view, "All names" on): number, start time, crew count, name, the address as
+   * a maps link and every crew member's full name and title, one per line.
+   * `full` (grid column): number, start time and crew count (on their own line), name and every crew
+   * member's full name.
    */
   variant: JobCardVariant
   /** Called with `entry.id` when the card is activated. */
@@ -41,17 +43,20 @@ export interface JobCardProps {
  * `.selected`, `.is-unknown`).
  *
  * All variants share one structure (design.md Decision 8): a container that holds the card's
- * `<button>` (number, start time, name, plus the crew summary in `compact`), then, as siblings after
- * it, the `expanded` address link, the `expanded` and `full` crew `<ul>`, and the comment indicator.
- * A button may contain neither a link, a list nor another button, hence the container.
+ * `<button>` (number, start time, crew count, name, plus the crew summary in `compact`), then, as
+ * siblings after it, the `expanded` address link, the `expanded` and `full` crew `<ul>`, and the
+ * comment indicator. A button may contain neither a link, a list nor another button, hence the
+ * container.
  *
  * - The button's `::after` overlay stretches over the whole card, so a click anywhere on it, crew
  *   included, activates the button. Its accessible name is its own content only (number, start
- *   time, name): the crew list follows it and is read on its own, so screen readers do not hear the
- *   crew twice.
- * - `compact` and `expanded` look alike (white card, 15px name) and show the number and the start
- *   time on one row; `full` stacks the start time under the number (see `CardHead`). The button's
- *   content order is number, start time, name in all of them.
+ *   time, crew count, name, e.g. "#2402 6:30 AM 5 employees Main St Renovation"; change
+ *   absences-first-and-crew-count, design.md Decision 3): the crew list follows it and is read on
+ *   its own, so screen readers do not hear the crew twice.
+ * - Every variant shows the crew count (a people icon and the number) next to the start time.
+ * - `compact` and `expanded` look alike (white card, 15px name) and show the number, the start time
+ *   and the crew count on one row; `full` stacks the start time and the count under the number (see
+ *   `CardHead`). The button's content order is number, start time, crew count, name in all of them.
  * - In `expanded`, the address link (`MapLink`) sits above the overlay (`relative z-10`), so
  *   activating it opens the map and never selects the card. A blank address shows no address row.
  * - When the entry has a non-blank comment, `CommentIndicator` sits in the top-right corner, after
@@ -111,8 +116,8 @@ export function JobCard({
       {expanded && <CrewList {...crewProps} memberVariant="row" spaced={hasAddress} />}
       {full && <CrewList {...crewProps} memberVariant="compact" spaced />}
       {hasComment && (
-        // The 28px button's middle lines up with the top row: number and start time in `compact` and
-        // `expanded`, the number alone in `full` (its start time sits on the line below).
+        // The 28px button's middle lines up with the top row: number, start time and crew count in
+        // `compact` and `expanded`, the number alone in `full` (its time line sits below).
         <div className={cx('absolute z-10 flex', full ? 'top-[3px] right-1' : 'top-2 right-2')}>
           <CommentIndicator comment={entry.comment} />
         </div>
@@ -130,11 +135,13 @@ function cardClass(selected: boolean): string {
 }
 
 /**
- * Number, start time (prototype `.jc-top`) and job name (prototype `.jc-name`).
+ * Number, start time and crew count (prototype `.jc-top`), then the job name (prototype `.jc-name`).
  *
- * `compact` and `expanded` put the number and the start time on one row. `full` stacks the start
- * time under the number on every card, comment or not, so grid cards line up and the time is never
- * split ("6:30" / "AM") in a narrow column next to the comment indicator.
+ * `compact` and `expanded` put the number on the left of one row and group the start time and the
+ * crew count on its right. `full` stacks the time line under the number on every card, comment or
+ * not, so grid cards line up and the time is never split ("6:30" / "AM") in a narrow column next to
+ * the comment indicator; the time line wraps, so in a very narrow column the count moves under the
+ * time.
  */
 function CardHead({
   entry,
@@ -159,9 +166,18 @@ function CardHead({
         <span className="font-mono text-[13px] leading-none font-bold text-accent">
           {jobNumberLabel(entry.number)}
         </span>
-        <InfoRow icon="clock" className="whitespace-nowrap">
-          {formatTime(entry.startTime)}
-        </InfoRow>
+        {/*
+         * The start time, then the crew count. `full` lets the count wrap under the time in a narrow
+         * column; each part keeps `whitespace-nowrap`, so the time is never split.
+         */}
+        <span
+          className={cx('flex items-center', full ? 'flex-wrap gap-x-2.5 gap-y-1' : 'shrink-0 gap-3')}
+        >
+          <InfoRow icon="clock" className="whitespace-nowrap">
+            {formatTime(entry.startTime)}
+          </InfoRow>
+          <CrewCount count={entry.crew.length} />
+        </span>
       </span>
       <span
         className={cx(
@@ -173,6 +189,21 @@ function CardHead({
         {entry.name}
       </span>
     </span>
+  )
+}
+
+/**
+ * The number of crew members, with a people icon (change absences-first-and-crew-count, design.md
+ * Decision 3). Only the number shows; a visually hidden " employee" (exactly one) or " employees"
+ * (zero or more than one) follows it, so assistive technology reads "5 employees", "1 employee" or
+ * "0 employees". The space sits inside the hidden span, next to the word it introduces.
+ */
+function CrewCount({ count }: { count: number }) {
+  return (
+    <InfoRow icon="users" className="whitespace-nowrap">
+      {count}
+      <span className="sr-only"> {count === 1 ? 'employee' : 'employees'}</span>
+    </InfoRow>
   )
 }
 

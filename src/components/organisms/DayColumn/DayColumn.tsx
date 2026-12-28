@@ -44,9 +44,10 @@ export interface DayColumnProps {
 
 /**
  * One day of the tablet/desktop grid (prototype `.day-col`, `.is-today`): a head with the date and
- * the job count, a full `JobCard` per job (or the empty message) and the day's absences. The
- * section is named by its date, e.g. "Monday, November 30". An unpublished day shows only the
- * unpublished notice in its body, with no count in the head (design.md Decision 3); the Today and
+ * the job count, the day's absences right under it (change absences-first-and-crew-count, design.md
+ * Decision 2), then a full `JobCard` per job (or the empty message). The section is named by its
+ * date, e.g. "Monday, November 30". An unpublished day shows only the unpublished notice in its
+ * body, with no count in the head and no absences (design.md Decision 3); the Today and
  * selected-day styles are unchanged.
  */
 export function DayColumn({
@@ -104,7 +105,20 @@ export function DayColumn({
         </span>
       </div>
 
-      {/* Prototype `.col-body`. */}
+      {showAbsences && (
+        // Prototype `.col-abs`, moved under the date head (change absences-first-and-crew-count,
+        // design.md Decision 2): the bottom border closes the column's top section.
+        <div className="border-b border-border p-2">
+          <AbsenceList
+            absences={day.absences}
+            compact
+            highlightEmployeeId={highlightEmployeeId}
+            highlightIsSelf={highlightIsSelf}
+          />
+        </div>
+      )}
+
+      {/* Prototype `.col-body`; `flex-1` keeps the column's minimum height filled. */}
       <div className="flex flex-1 flex-col p-2">
         {!isPublished ? (
           <EmptyState icon="clock" message={UNPUBLISHED_DAY_MESSAGE} />
@@ -128,18 +142,6 @@ export function DayColumn({
           </ul>
         )}
       </div>
-
-      {showAbsences && (
-        // Prototype `.col-abs`.
-        <div className="border-t border-border p-2">
-          <AbsenceList
-            absences={day.absences}
-            compact
-            highlightEmployeeId={highlightEmployeeId}
-            highlightIsSelf={highlightIsSelf}
-          />
-        </div>
-      )}
     </section>
   )
 }

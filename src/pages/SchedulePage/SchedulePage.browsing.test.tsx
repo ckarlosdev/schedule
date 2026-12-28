@@ -51,6 +51,11 @@ const MONDAY_NAME = formatWeekdayMonthDay(MONDAY) // "Monday, November 30"
 const MONDAY_2402 = scheduleOf(JOB_2402_ID, MONDAY)
 const PANEL_2402 = `#${jobNumberOf(JOB_2402_ID)} ${jobNameOf(JOB_2402_ID)}`
 
+/** Whether `second` comes after `first` in the document. */
+function follows(first: Node, second: Node): boolean {
+  return Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING)
+}
+
 function rangeLabel() {
   return within(screen.getByRole('navigation', { name: 'Week navigation' })).getByText(/\d{4}$/)
 }
@@ -260,6 +265,14 @@ describe('Phone day view and job detail', () => {
       expect(item).toHaveTextContent(absence.absenceType)
       if (absence.absenceComment) expect(item).toHaveTextContent(absence.absenceComment)
     }
+    // The absences come right after the summary line, before the first job (change
+    // absences-first-and-crew-count, design.md Decision 1).
+    const jobList = within(agenda).getByRole('list', { name: 'Jobs' })
+    expect(follows(within(agenda).getByRole('heading', { level: 2 }), list)).toBe(true)
+    expect(follows(list, jobList)).toBe(true)
+    // Crew count on job cards: the count follows the start time (jsdom trims the hidden unit's space).
+    const crewCount = MONDAY_2402.employeesIds.length
+    expect(card).toHaveAccessibleName(new RegExp(`7:00 AM\\s*${crewCount}\\s*employees?\\s*${jobNameOf(JOB_2402_ID)}`))
     expect(params().get('day')).toBe(MONDAY)
     expect(history.index).toBe(1)
   })
@@ -543,6 +556,20 @@ describe('Tablet and desktop week grid', () => {
     for (const absence of absencesOn(MONDAY)) {
       expect(within(monday).getByText(employeeNameOf(absence.employeesId))).toBeInTheDocument()
     }
+    // Crew counts on the grid cards (jsdom trims the hidden unit's space).
+    expect(jobCard(monday, jobNumberOf(JOB_2402_ID))).toHaveAccessibleName(
+      new RegExp(`7:00 AM\\s*${MONDAY_2402.employeesIds.length}\\s*employees?\\s*${jobNameOf(JOB_2402_ID)}`),
+    )
+  })
+
+  it('Absences before jobs in a column: the Monday column shows its absences right under the date, before the first job', async () => {
+    renderSchedulePage('/', { width: DESKTOP_WIDTH })
+    await screen.findByRole('region', { name: MONDAY_NAME })
+    const monday = dayColumn(MONDAY_NAME)
+    const absences = within(monday).getByRole('list', { name: `Absent (${absencesOn(MONDAY).length})` })
+    const jobList = within(monday).getByRole('list', { name: 'Jobs' })
+    expect(follows(absences, jobList)).toBe(true)
+    for (const number of jobNumbersOn(MONDAY)) expect(follows(absences, jobCard(monday, number))).toBe(true)
   })
 
   it('clicking a job opens the side panel (push); Escape closes it and the grid stays', async () => {

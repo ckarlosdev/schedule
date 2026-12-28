@@ -60,13 +60,17 @@ export interface DayAgendaProps {
 }
 
 /**
- * Phone day view (prototype `.agenda`): a summary line, a `JobCard` per job (or the empty message)
- * and the day's absences. The date and the navigation controls are in the app header
- * (change quieter-start-and-day-nav, design.md Decision 4), so the summary line is the day heading:
- * a visually hidden full date ("Monday, December 21, 2026"), the "Today" badge when it applies and
- * the job count ("3 jobs") on published days. A horizontal touch swipe changes the day; it needs at
- * least 50px, ignores the mouse and never blocks vertical scrolling. An unpublished day shows only
- * the unpublished notice, without the job count (change brand-light-theme-published-days, design.md
+ * Phone day view (prototype `.agenda`): a summary line, the day's absences, then a `JobCard` per job
+ * (or the empty message). The absences come right after the summary line, so the people who are out
+ * are seen first (change absences-first-and-crew-count, design.md Decision 1); in "My week"
+ * (`hideEmptyWithAbsences`) an absent day shows its absences alone.
+ *
+ * The date and the navigation controls are in the app header (change quieter-start-and-day-nav,
+ * design.md Decision 4), so the summary line is the day heading: a visually hidden full date
+ * ("Monday, December 21, 2026"), the "Today" badge when it applies and the job count ("3 jobs") on
+ * published days. A horizontal touch swipe changes the day; it needs at least 50px, ignores the
+ * mouse and never blocks vertical scrolling. An unpublished day shows only the unpublished notice,
+ * without the job count or absences (change brand-light-theme-published-days, design.md
  * Decision 3); the swipe works as on any other day.
  *
  * On published days the summary line is a row: the heading on the left and the "All names" switch
@@ -156,6 +160,18 @@ export function DayAgenda({
         <EmptyState icon="clock" message={UNPUBLISHED_DAY_MESSAGE} />
       ) : (
         <>
+          {/*
+           * People who are out come first (change absences-first-and-crew-count, design.md Decision 1).
+           * The bottom margin spaces them from the job list or the empty message, and only then, so a
+           * day with absences alone ends without trailing space. An empty list renders nothing.
+           */}
+          <AbsenceList
+            absences={day.absences}
+            highlightEmployeeId={highlightEmployeeId}
+            highlightIsSelf={highlightIsSelf}
+            className={jobCount > 0 || showEmpty ? 'mb-5' : undefined}
+          />
+
           {showEmpty && <EmptyState message={emptyMessage} />}
           {jobCount > 0 && (
             <ul aria-label="Jobs" className="m-0 flex list-none flex-col gap-2.5 p-0">
@@ -173,14 +189,6 @@ export function DayAgenda({
               ))}
             </ul>
           )}
-
-          <AbsenceList
-            absences={day.absences}
-            highlightEmployeeId={highlightEmployeeId}
-            highlightIsSelf={highlightIsSelf}
-            // Without jobs or an empty message above, the absences follow the day heading directly.
-            className={jobCount > 0 || showEmpty ? 'mt-5' : undefined}
-          />
         </>
       )}
     </section>
